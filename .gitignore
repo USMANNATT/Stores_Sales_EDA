@@ -1,0 +1,17 @@
+# Keep datasets out of this code-only repository.
+files/
+data/
+datasets/
+*.csv
+*.tsv
+*.xlsx
+*.xls
+*.parquet
+*.feather
+*.sqlite
+*.db
+*.zip
+.ipynb_checkpoints/
+__pycache__/
+.venv/
+.env
