@@ -1,0 +1,23 @@
+digraph G {
+graph [rankdir=TB, bgcolor="#f5f7fb", pad="0.35", nodesep="0.30", ranksep="0.40", fontname="Arial", fontsize=21, labelloc=t, label="TRANSACTIONS vs SALES: WHAT THE DATA ACTUALLY SHOWS\nFresh read-only join of train.csv and transactions.csv | 2026-10-28"];
+node [shape=box, style="rounded,filled", color="#c7d1df", penwidth=1.2, fontname="Arial", fontsize=12, margin="0.18,0.12"];
+edge [color="#56677f", penwidth=1.4, arrowsize=0.7, fontname="Arial", fontsize=10];
+start [label="3,000,888 sales-family rows\nLEFT JOIN 83,488 source store-day transaction records\nKeys: date + store_nbr | validate=many_to_one", fillcolor="#dcecff"];
+question [label="What is the joined transaction value?", fillcolor="#e7edf6"];
+start -> question;
+missing [label="MISSING / NaN\n245,784 sales-family rows\nNo matching source store/date record", fillcolor="#fff0ce"];
+zero [label="RECORDED ZERO\n0 source transaction records\n0 joined sales rows", fillcolor="#e9edf3"];
+positive [label="POSITIVE TRANSACTIONS\n2,755,104 sales-family rows\nStore recorded activity that day", fillcolor="#dff3e8"];
+question -> missing; question -> zero; question -> positive; {rank=same; missing; zero; positive;}
+mz [label="sales = 0\n242,536 rows\nZero family sales; transaction count unknown", fillcolor="#fff7e4"];
+mp [label="sales > 0\n3,248 rows\nPositive family sales; transaction count unknown", fillcolor="#ffe2d8"];
+zz [label="sales = 0: 0 rows\nsales > 0: 0 rows\nNo recorded-zero case observed", fillcolor="#f0f2f6"];
+pz [label="sales = 0\n696,594 rows\nNo sales for this family; store transactions positive", fillcolor="#e5f4ee"];
+pp [label="sales > 0\n2,058,510 rows\nPositive family sales + store-day transactions", fillcolor="#e5f4ee"];
+missing -> mz; missing -> mp; zero -> zz; positive -> pz; positive -> pp; {rank=same; mz; mp; zz; pz; pp;}
+example52 [label="RECORDED EXAMPLE: STORE 52\nBefore 2017-04-20: 51,678 sales rows\nAll sales = 0; transaction records not yet present\nSubset of missing-transactions / zero-sales branch", fillcolor="#ffffff"];
+example10 [label="RECORDED EXAMPLE: STORE 10\n2013-06-19: source transaction record absent\nBeverages sales 515; Cleaning 695; Grocery I 1,785\nExamples within missing-transactions / positive-sales branch", fillcolor="#ffffff"];
+mz -> example52 [style=dashed]; mp -> example10 [style=dashed];
+interpret [label="INTERPRETATION\nMissing transactions != zero transactions.\nSales are per date/store/family; transactions are per date/store.\nA family can sell nothing while other families generate store activity.\nDo not sum repeated transaction counts across family rows.\nKeep missing transactions as NaN; do not blanket-fill with zero.\nCounts above are sales rows, not unique store-days.", fillcolor="#dcecff"];
+example52 -> interpret [style=dashed]; example10 -> interpret [style=dashed]; pz -> interpret [style=dashed]; pp -> interpret [style=dashed]; zz -> interpret [style=dashed];
+}
