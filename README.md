@@ -6,7 +6,7 @@ Last reviewed: **2026-10-29**. Read this file before continuing the project. It 
 
 This project combines Ecuador store sales with store metadata, store-day transaction counts, daily oil prices, and holidays/events. The implemented work includes data integration, exploratory checks, and Part 2 plots of sales distributions and daily/monthly trends. It does not yet implement an approved missing-value cleaning policy or forecasting model.
 
-The source of truth is [`notebooks/main.ipynb`](notebooks/main.ipynb), currently 119 cells. There is no `main.py` in this repository. Contributors are identified in the notebook as Usman (stores), Anas (transactions), Muhammad Tahir Hussain (oil), and Hamza Noor (holidays/events). Part 2 contains sections labeled Usman and Anas.
+The source of truth is [`notebooks/main.ipynb`](notebooks/main.ipynb), currently 137 cells. There is no `main.py` in this repository. Contributors are identified in the notebook as Usman (stores), Anas (transactions), Muhammad Tahir Hussain (oil), and Hamza Noor (holidays/events). Part 2 contains sections labeled Usman and Anas.
 
 `hamzanoor` was originally merged into local `main` in commit `5f41a91`, including saved local notebook changes and the variable rename. For GitHub publication, its counterpart is `18ba825`: only unpublished history was rebuilt to exclude datasets and saved notebook outputs, while preserving authors, messages, and merge-parent order. The original history remains on a local backup branch. See section 14 for the mapping and verification scope.
 
@@ -28,7 +28,7 @@ Stores_Sales_EDA/
     └── holidays_events.csv
 ```
 
-Run the notebook from `notebooks/`, with its working directory set there, so `../files/` resolves inside this project. Use a Python environment with pandas, NumPy, matplotlib, and Jupyter/IPython; dependency versions are not pinned in this repository. The code uses pandas cross joins. `display()` is supplied by the notebook environment; a Python script needs `from IPython.display import display`.
+Run the notebook from `notebooks/`, with its working directory set there, so `../files/` resolves inside this project. Use a Python environment with pandas, NumPy, matplotlib, seaborn, ipywidgets, and Jupyter/IPython; dependency versions are not pinned in this repository. The code uses pandas cross joins. `display()` is supplied by the notebook environment; a Python script needs `from IPython.display import display`.
 
 | Input | Recorded rows × columns | Grain / purpose |
 | --- | --- | --- |
@@ -564,3 +564,7 @@ The old local commits included a 121,800,373-byte `train.csv`, exceeding GitHub'
 | `5f41a91` | `18ba825` | Merge of both histories, preserving notebook integration |
 
 The original local main remains recoverable on `codex/backup-main-before-github-20261029-184459` and in a private Git bundle outside the repository. No local dataset was removed. The four final-export regression tests passed on Windows, including denied replacement and recovery after a real file lock; all 51 code cells in the 119-cell notebook parsed successfully. These checks do not establish a fresh full-data pipeline run.
+
+## Notebook presentation and additional EDA
+
+Part 1 now includes contributor introductions, consistent HTML findings tables, and explanations of store, transaction, oil, and holiday joins. Part 2 includes graph findings and an overall summary, an interactive store histogram, zero-sales heatmaps by family and month, and promotion comparisons. The exported heatmap is in `docs/PART_2_PLOTS/heat_map.pdf`. Findings describe saved results; publication checks do not constitute a fresh full-pipeline run. Notebook outputs remain available locally and are omitted from the GitHub notebook.
