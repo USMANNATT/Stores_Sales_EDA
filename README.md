@@ -6,7 +6,7 @@ Last reviewed: **2026-10-29**. Read this file before continuing the project. It 
 
 This project combines Ecuador store sales with store metadata, store-day transaction counts, daily oil prices, and holidays/events. The implemented work includes data integration, exploratory checks, and Part 2 plots of sales distributions and daily/monthly trends. It does not yet implement an approved missing-value cleaning policy or forecasting model.
 
-The source of truth is [`notebooks/main.ipynb`](notebooks/main.ipynb), currently 137 cells. There is no `main.py` in this repository. Contributors are identified in the notebook as Usman (stores), Anas (transactions), Muhammad Tahir Hussain (oil), and Hamza Noor (holidays/events). Part 2 contains sections labeled Usman and Anas.
+The source of truth is [`notebooks/main.ipynb`](notebooks/main.ipynb), preserved as the original combined notebook. There is no `main.py` in this repository. Contributors are identified in the notebook as Usman (stores), Anas (transactions), Muhammad Tahir Hussain (oil), and Hamza Noor (holidays/events). Part 2 contains sections labeled Usman and Anas.
 
 `hamzanoor` was originally merged into local `main` in commit `5f41a91`, including saved local notebook changes and the variable rename. For GitHub publication, its counterpart is `18ba825`: only unpublished history was rebuilt to exclude datasets and saved notebook outputs, while preserving authors, messages, and merge-parent order. The original history remains on a local backup branch. See section 14 for the mapping and verification scope.
 
@@ -568,3 +568,14 @@ The original local main remains recoverable on `codex/backup-main-before-github-
 ## Notebook presentation and additional EDA
 
 Part 1 now includes contributor introductions, consistent HTML findings tables, and explanations of store, transaction, oil, and holiday joins. Part 2 includes graph findings and an overall summary, an interactive store histogram, zero-sales heatmaps by family and month, and promotion comparisons. The exported heatmap is in `docs/PART_2_PLOTS/heat_map.pdf`. Findings describe saved results; publication checks do not constitute a fresh full-pipeline run. Notebook outputs remain available locally and are omitted from the GitHub notebook.
+
+## Four-part notebook workflow
+
+The original `notebooks/main.ipynb` is preserved. Use these notebooks for separate stages:
+
+1. `notebooks/01_data_merging.ipynb`: original merges; run from `notebooks/`; produces the existing final merged CSV in `files/`.
+2. `notebooks/02_eda_before_cleaning.ipynb`: all original-data EDA, including the old "Part 3: Remaining EDA" section and moving averages; loads the merged CSV in a fresh kernel.
+3. `notebooks/03_data_cleaning.ipynb`: existing cleaning work plus independent setup and atomic checkpoint export. Existing `df.clean` typo and duplicated misspelled aggregation are corrected only in this split copy. Cleaning is IN PROGRESS; the saved source currently only backs up/copies, flags missing transactions and checks store-day totals. Add subsequent cleaning before export.
+4. `notebooks/04_eda_after_cleaning.ipynb`: loads the Part 3 checkpoint and reports remaining missing values, with sections ready for post-cleaning comparisons. No completed post-cleaning EDA is claimed.
+
+Parts 2-4 support launching from the repository root or `notebooks/`. Run each notebook top-to-bottom in its own kernel. They do not rely on another notebook's in-memory variables. Part 3 exports `files/preparation_checkpoint.pkl`; only load your own trusted pickle. The entire `files/` directory remains ignored by Git. Re-run Part 3's final export after changes to refresh Part 4; the checkpoint is not automatically updated. Saved output restoration does not establish a fresh complete run. Original `main.ipynb` remains unchanged on disk; GitHub publication omits outputs as before.
