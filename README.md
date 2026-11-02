@@ -1,12 +1,12 @@
 # Stores Sales ETL and EDA — project context and AI handoff
 
-Last reviewed: **2026-10-29**. Read this file before continuing the project. It is a context document, not a request to execute every code block.
+Last reviewed: **2026-11-02**. Read this file before continuing the project. It is a context document, not a request to execute every code block.
 
 ## 1. Purpose and current state
 
-This project combines Ecuador store sales with store metadata, store-day transaction counts, daily oil prices, and holidays/events. The implemented work includes data integration, exploratory checks, and Part 2 plots of sales distributions and daily/monthly trends. It does not yet implement an approved missing-value cleaning policy or forecasting model.
+This project combines Ecuador store sales with store metadata, store-day transaction counts, daily oil prices, and holidays/events. The implemented work includes data integration, exploratory checks, and Part 2 plots of sales distributions and daily/monthly trends. Cleaning is in progress: the saved cleaning notebook creates a backup/copy, preserves transaction missingness and investigates store-day totals. Further transformation rules have been discussed but are not yet implemented in that notebook. No forecasting model is implemented.
 
-The source of truth is [`notebooks/main.ipynb`](notebooks/main.ipynb), preserved as the original combined notebook. There is no `main.py` in this repository. Contributors are identified in the notebook as Usman (stores), Anas (transactions), Muhammad Tahir Hussain (oil), and Hamza Noor (holidays/events). Part 2 contains sections labeled Usman and Anas.
+The active workflow is the four numbered notebooks listed below. [`notebooks/main.ipynb`](notebooks/main.ipynb) is retained as the original combined reference; it is not automatically synchronized with the split notebooks. There is no `main.py` in this repository. Contributors are identified in the notebook as Usman (stores), Anas (transactions), Muhammad Tahir Hussain (oil), and Hamza Noor (holidays/events). Part 2 contains sections labeled Usman and Anas.
 
 `hamzanoor` was originally merged into local `main` in commit `5f41a91`, including saved local notebook changes and the variable rename. For GitHub publication, its counterpart is `18ba825`: only unpublished history was rebuilt to exclude datasets and saved notebook outputs, while preserving authors, messages, and merge-parent order. The original history remains on a local backup branch. See section 14 for the mapping and verification scope.
 
@@ -524,7 +524,7 @@ All exports use `index=False`. The final-stage permission fallback may produce t
 
 ## 10. Guidance for the next person or AI
 
-1. Confirm the intended repository and file: `Stores_Sales_EDA/notebooks/main.ipynb`. Another `Project1/notebooks/main.ipynb` exists outside this repository and is a separate copy. Check the full path in VS Code before editing.
+1. Confirm the intended repository and numbered notebook under `Stores_Sales_EDA/notebooks/`. The combined `main.ipynb` is retained as a reference. Another `Project1/notebooks/main.ipynb` exists outside this repository and is a separate copy. Check the full path in VS Code before editing.
 2. Inspect the current Git branch, pending edits, and notebook sources. This README is a snapshot; later code or input changes take precedence over its historical numbers. Respect the user's current request when deciding what work to perform.
 3. For a clean execution, use a fresh kernel and run cells from top to bottom from the notebook directory. Rerunning only the `_merge` drop cell fails after that column has already been removed. Intermediate exports overwrite derived files; the final export attempts replacement and preserves a separately named result if replacement is denied. Review pending local data before executing exports.
 4. Preserve the original sales row grain and investigate any row-count increase. Check store, transaction, oil, and aggregated holiday key uniqueness. Main joins are left joins; the holiday preparation's inner/cross joins have a different purpose.
@@ -579,3 +579,63 @@ The original `notebooks/main.ipynb` is preserved. Use these notebooks for separa
 4. `notebooks/04_eda_after_cleaning.ipynb`: loads the Part 3 checkpoint and reports remaining missing values, with sections ready for post-cleaning comparisons. No completed post-cleaning EDA is claimed.
 
 Parts 2-4 support launching from the repository root or `notebooks/`. Run each notebook top-to-bottom in its own kernel. They do not rely on another notebook's in-memory variables. Part 3 exports `files/preparation_checkpoint.pkl`; only load your own trusted pickle. The entire `files/` directory remains ignored by Git. Re-run Part 3's final export after changes to refresh Part 4; the checkpoint is not automatically updated. Saved output restoration does not establish a fresh complete run. Original `main.ipynb` remains unchanged on disk; GitHub publication omits outputs as before.
+
+## Current handoff: completed updates and execution order — 2026-11-02
+
+### Completed updates
+
+- Renamed merged DataFrame variables from `train_sales...` to `train_stores...`, while retaining export filenames for compatibility.
+- Preserved and integrated the team contributions: Usman Ahmad (stores), Muhammad Anas Alam (transactions), Muhammad Tahir Hussain (oil), and Hamza Noor (holidays/events).
+- Added full-name introductions, consistent HTML findings tables, beginner explanations of joins and counts, individual graph findings, and an overall original-sales summary. Fixed HTML indentation that caused the Part 2 table to display as code.
+- Expanded EDA with a keyboard-controlled store histogram, zero-sales heatmaps, promotion comparisons, holiday-relative sales, family distributions, weekday/seasonal profiles, sales-versus-transactions and oil analyses, group-specific extreme-value inspection, and 7-/30-day moving averages.
+- Preserved the detailed merge diagrams and exported heatmap PDF. Numeric findings are historical unless explicitly identified as a fresh check.
+- Repaired Seaborn 0.13.2 in the local `ml` Conda environment; its import and a histogram smoke check passed. NumPy, pandas, Matplotlib, Pydantic, ipywidgets, ipykernel and scikit-learn imported successfully. This describes the checked local environment, not a pinned installation specification.
+- Created four separate notebooks in commit `c37dfd7`, preserving original merge and EDA code. The old “Part 3: Remaining EDA” belongs to pre-cleaning exploration and is now included in notebook 02. The combined notebook was not overwritten.
+- In notebook 03 only, corrected `df.clean` to `df_clean` and removed the duplicate aggregation using the nonexistent `transaction_missing` column. Added independent setup and an atomic local checkpoint export.
+- Notebook 04 is a starter for post-cleaning EDA, not a completed analysis. It loads a checkpoint, reports remaining nulls and provides sections for validation/comparison/findings.
+
+### Run order and data handoff
+
+| Stage | Notebook | Input | Output / next action |
+| --- | --- | --- | --- |
+| 1 | [01_data_merging.ipynb](notebooks/01_data_merging.ipynb) | Five original CSVs in `files/` | Final merged CSV, plus existing intermediate exports |
+| 2 | [02_eda_before_cleaning.ipynb](notebooks/02_eda_before_cleaning.ipynb) | Final merged CSV | Original-data EDA; no cleaned artifact |
+| 3 | [03_data_cleaning.ipynb](notebooks/03_data_cleaning.ipynb) | Final merged CSV | Timestamped CSV backup, `df_clean`, then `files/preparation_checkpoint.pkl` |
+| 4 | [04_eda_after_cleaning.ipynb](notebooks/04_eda_after_cleaning.ipynb) | Trusted local preparation checkpoint | Missing-value report and space for post-cleaning EDA |
+
+Select the `ml` kernel. Run Part 1 from `notebooks/`; Parts 2–4 support either the repository root or `notebooks/`. Start each notebook with a fresh kernel and execute top-to-bottom. Notebook 03 does not need Part 2's in-memory variables. Notebook 04 does not need Part 3's kernel, but DOES need its exported checkpoint.
+
+If Part 1 reports a permission fallback filename, resolve the lock and regenerate the standard file or explicitly choose the reported file in the next notebook. The loaders currently use the standard filename and must not silently read an older export. Re-running the initial copy cell in Part 3 resets `df_clean`; re-running its final export refreshes Part 4's checkpoint. Existing checkpoints may represent unfinished cleaning. Pickle is only for trusted local data.
+
+### Next work: one small transformation, then validation
+
+The user currently wants whole-dataset cleaning followed by EDA, with NO train/validation/test split at this stage. Preserve the original merged data. Do not implement all steps at once: provide one small block, validate its output, and proceed. Code discussed in chat is not necessarily saved or executed; inspect notebook 03 before continuing.
+
+1. **Transactions — retain original missingness.** The saved notebook already adds `transactions_missing` and summarizes missing records at store/date level. A read-only check of the local merged CSV found 7,448 missing store-days: 7,330 with zero total sales and 118 with positive total sales. These correspond to 241,890 and 3,894 family-level rows. The latter include 3,248 positive-sales rows and 646 zero-sales family rows on otherwise active store-days.
+2. **Transactions — proposed zero fill.** For missing counts only, set transactions to zero when the TOTAL sales of the entire store/date are zero. This is an explicit preparation assumption, not proof of store closure. Do not infer pre-opening periods or delete rows solely from missing transactions. Validate that only eligible cells change and known counts remain identical.
+3. **Transactions — proposed positive-sales estimate.** From store-days with known transactions and positive total sales, calculate transactions / total_sales. Take the median ratio by store and weekday; estimate missing positive-sales store-days as total_sales times that ratio, rounded to a non-negative whole number. Assign the same count to every family row for that store/date. Stop and investigate groups without usable ratios. Preserve `transactions_missing`. Expected remaining missing count after both fills is zero only if every missing group has a usable estimate.
+4. **Transactions — validation.** Check finite, non-negative, whole-number counts, no remaining NaN, unchanged known counts and agreement across each store/date. The simplified Pydantic check discussed validates finite non-negative numbers only; add a separate whole-number check if using that simplified version. Sales-derived transaction estimates cannot independently establish the sales-transactions relationship.
+5. **Oil prices.** Add an original-missingness flag. Verify one known price per date, build a daily date index, and forward-fill from earlier known prices. A seven-calendar-day maximum gap was proposed, not established as a universal market rule. Retain leading gaps and unresolved longer gaps for review. Preserve known values, map back by date, and report missing dates separately from affected family rows. Do not use future-looking interpolation for later forecasting.
+6. **Holiday flags.** Design flags for national/regional/local holidays, events and Work Day records. No matched event may be represented as zero for event flags, but it does not prove a business was open. A transferred-away event is not an active holiday at its original date; another event on that date can still apply. Work Day is not a holiday. Aggregated pipe-separated type/locale/transferred strings can lose event-level associations: derive accurate flags from original event records and store applicability before aggregation. Preserve the existing descriptive columns until comparisons pass.
+7. **Zero sales and outliers.** Preserve observed zeros and genuine peaks. Investigate extremes within store-family groups; do not delete all IQR-flagged values. Test `log1p(sales)` as an additional column without overwriting sales. Optional 99.9th-percentile group capping is a proposal requiring justification and a before/after report, not an automatic rule. Event-window flags, including the proposed earthquake window, need an explicitly documented definition.
+8. **Categoricals and dates.** Keep store/family/location/type/cluster labels meaningful. Numeric identifier codes should not imply order. Add weekday, month, weekend and proposed payday indicators after date checks. No categorical mode fill is currently necessary according to the original checks. Encoding choices depend on the eventual model; integer codes or pandas category dtype are not universally interchangeable across estimators.
+9. **Checkpoint and post-cleaning EDA.** Export only after validating each applied step. In Part 4 compare original/cleaned row counts, keys, dtypes, missingness, zeros, unchanged observed values, distributions and time patterns. Separate imputed from observed transaction values. Explain remaining gaps and assumptions, and record what was actually changed. Do not label the preparation complete merely because a file exists.
+10. **Separate modeling project later.** Preserve original data and reproducible rules. Define chronological training/validation/test periods there; fit ratios, clipping thresholds, encoders and scalers using training data only. Same-day transactions are generally unavailable for future forecasts. Lags and rolling features must respect the forecast origin/horizon; for a fixed 16-day horizon, ensure features never use targets from inside that horizon. Descriptive rolling averages including the current day's sales must not be reused unchanged as predictive features.
+
+### Verification and preservation evidence
+
+For the split on 2026-11-02, all four notebooks passed notebook-schema and Python-syntax validation. Original Part 1 and Part 2 code sources were compared and preserved. Independent-namespace tests on temporary synthetic data passed for the Part 2 loader, Part 3 backup/flag/checkpoint flow, and Part 4 checkpoint load. Four existing final-export regression tests passed. These are structural and isolated checks; the complete real-data pipeline and every plot were NOT rerun.
+
+Original notebook backups are stored privately outside the repository. Data, CSV backups, checkpoints and editor settings are not published. GitHub notebook copies omit saved outputs/execution counts, while local copies retain historical outputs. Consequently a local notebook can appear modified even when its source matches GitHub. Preserve genuine source changes too; do not blindly discard a modified notebook. The combined main notebook and numbered copies do not synchronize automatically.
+
+### Publication milestones
+
+| Commit | Update |
+| --- | --- |
+| `e95456b` | Dataset-free publication, EDA/handoff and export regression coverage |
+| `dff0b42` | Merge findings, expanded notebook presentation and heatmap PDF |
+| `28e5dc5` | New Year's Day business-insight Markdown |
+| `b1ef401` | Expanded family/time EDA and moving averages; pulled with local outputs preserved |
+| `c37dfd7` | Four-part notebook split and checkpoint workflow |
+
+Historical sections above retain older verification results and merge code for context. The current workflow and status in this section supersede older cell counts and instructions that treated main.ipynb as the sole editing target.
