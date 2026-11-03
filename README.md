@@ -4,7 +4,7 @@ Last reviewed: **2026-11-02**. Read this file before continuing the project. It 
 
 ## 1. Purpose and current state
 
-This project combines Ecuador store sales with store metadata, store-day transaction counts, daily oil prices, and holidays/events. The implemented work includes data integration, exploratory checks, and Part 2 plots of sales distributions and daily/monthly trends. Cleaning is in progress: the saved cleaning notebook creates a backup/copy, preserves transaction missingness and investigates store-day totals. Further transformation rules have been discussed but are not yet implemented in that notebook. No forecasting model is implemented.
+This project combines Ecuador store sales with store metadata, store-day transaction counts, daily oil prices, and holidays/events. The implemented work includes data integration, exploratory checks, and Part 2 plots of sales distributions and daily/monthly trends. Cleaning and transformation are implemented in notebook 03 (transactions, oil, holiday flags, sales flags, date features, dtypes, Pydantic validation) and post-cleaning EDA in notebook 04; see "Data cleaning and post-cleaning EDA — 2026-11-04" at the end of this file. No forecasting model is implemented.
 
 The active workflow is the four numbered notebooks listed below. [`notebooks/main.ipynb`](notebooks/main.ipynb) is retained as the original combined reference; it is not automatically synchronized with the split notebooks. There is no `main.py` in this repository. Contributors are identified in the notebook as Usman (stores), Anas (transactions), Muhammad Tahir Hussain (oil), and Hamza Noor (holidays/events). Part 2 contains sections labeled Usman and Anas.
 
@@ -575,8 +575,8 @@ The original `notebooks/main.ipynb` is preserved. Use these notebooks for separa
 
 1. `notebooks/01_data_merging.ipynb`: original merges; run from `notebooks/`; produces the existing final merged CSV in `files/`.
 2. `notebooks/02_eda_before_cleaning.ipynb`: all original-data EDA, including the old "Part 3: Remaining EDA" section and moving averages; loads the merged CSV in a fresh kernel.
-3. `notebooks/03_data_cleaning.ipynb`: existing cleaning work plus independent setup and atomic checkpoint export. Existing `df.clean` typo and duplicated misspelled aggregation are corrected only in this split copy. Cleaning is IN PROGRESS; the saved source currently only backs up/copies, flags missing transactions and checks store-day totals. Add subsequent cleaning before export.
-4. `notebooks/04_eda_after_cleaning.ipynb`: loads the Part 3 checkpoint and reports remaining missing values, with sections ready for post-cleaning comparisons. No completed post-cleaning EDA is claimed.
+3. `notebooks/03_data_cleaning.ipynb`: existing cleaning work plus independent setup and atomic checkpoint export. Existing `df.clean` typo and duplicated misspelled aggregation are corrected only in this split copy. Sections 15.4–15.14 (Muhammad Tahir Hussain) complete the cleaning and validation before the checkpoint export.
+4. `notebooks/04_eda_after_cleaning.ipynb`: loads the Part 3 checkpoint and reports remaining missing values. Sections 16.1–16.16 (Muhammad Tahir Hussain) add the comparison with the original data, Pydantic re-validation, post-cleaning plots and findings.
 
 Parts 2-4 support launching from the repository root or `notebooks/`. Run each notebook top-to-bottom in its own kernel. They do not rely on another notebook's in-memory variables. Part 3 exports `files/preparation_checkpoint.pkl`; only load your own trusted pickle. The entire `files/` directory remains ignored by Git. Re-run Part 3's final export after changes to refresh Part 4; the checkpoint is not automatically updated. Saved output restoration does not establish a fresh complete run. Original `main.ipynb` remains unchanged on disk; GitHub publication omits outputs as before.
 
@@ -592,7 +592,7 @@ Parts 2-4 support launching from the repository root or `notebooks/`. Run each n
 - Repaired Seaborn 0.13.2 in the local `ml` Conda environment; its import and a histogram smoke check passed. NumPy, pandas, Matplotlib, Pydantic, ipywidgets, ipykernel and scikit-learn imported successfully. This describes the checked local environment, not a pinned installation specification.
 - Created four separate notebooks in commit `c37dfd7`, preserving original merge and EDA code. The old “Part 3: Remaining EDA” belongs to pre-cleaning exploration and is now included in notebook 02. The combined notebook was not overwritten.
 - In notebook 03 only, corrected `df.clean` to `df_clean` and removed the duplicate aggregation using the nonexistent `transaction_missing` column. Added independent setup and an atomic local checkpoint export.
-- Notebook 04 is a starter for post-cleaning EDA, not a completed analysis. It loads a checkpoint, reports remaining nulls and provides sections for validation/comparison/findings.
+- Notebook 04 was a starter for post-cleaning EDA at this point. The analysis was added on 2026-11-04 (see the last section).
 
 ### Run order and data handoff
 
@@ -639,3 +639,56 @@ Original notebook backups are stored privately outside the repository. Data, CSV
 | `c37dfd7` | Four-part notebook split and checkpoint workflow |
 
 Historical sections above retain older verification results and merge code for context. The current workflow and status in this section supersede older cell counts and instructions that treated main.ipynb as the sole editing target.
+
+## Data cleaning and post-cleaning EDA — 2026-11-04
+
+Branch: `Muhammad-Tahir-Hussain`. Author of the new sections: Muhammad Tahir Hussain. The branch first merged `main` to get the four-part workflow; the branch's own `notebooks/main.ipynb` was kept unchanged in that merge. All existing cells in notebooks 03 and 04 are unchanged; new cells were only inserted (03: before "Save the current preparation checkpoint"; 04: under its existing headings). The code is written step by step without user-defined functions; Pydantic models are small classes.
+
+### Notebook 03 — cleaning steps
+
+| Section | Step | Rule | Validation |
+| --- | --- | --- | --- |
+| 15.4 | Plan | Table of all steps | – |
+| 15.5 | Quality checks | No duplicate date/store/family keys or ids; no negative `sales`/`onpromotion` | `assert` |
+| 15.6 | Transactions = 0 | Missing transactions on store-days whose total sales are 0 | Only those cells change; known counts identical |
+| 15.7 | Transactions estimate | Missing transactions on positive-sales store-days = total sales × median(transactions / sales) for that store and weekday; rounded, at least 1; store median as fallback. New column `transactions_fill_method` (`observed`, `zero_sales_store_day`, `ratio_estimate`) | No NaN left; known counts identical |
+| 15.8 | Pydantic | `StoreDayTransactions`: whole number ≥ 0 per store-day; one value per store-day; stored as `int64` | 90,936 store-days, 0 errors |
+| 15.9 | Oil | `oil_price_missing` flag; daily calendar; forward fill up to 7 days (no future values); Pydantic `OilDay` | Known prices identical; only the leading gap remains |
+| 15.10 | Holiday flags | From the original holiday rows: transferred-away records removed; `Holiday`/`Transfer`/`Additional`/`Bridge` = holiday; `Event`; `Work Day` is not a holiday. National → all stores, Regional → state, Local → city. Columns `is_holiday`, `is_national_holiday`, `is_regional_holiday`, `is_local_holiday`, `is_event`, `is_work_day`. Empty holiday text columns then filled with `"No Event"` | Row count unchanged; flags only where Part 1 found an event; transferred-only days have no flag |
+| 15.11 | Sales | Zeros kept; `sales_log1p`; `sales_extreme_flag` (log IQR, Q3 + 3×IQR within store/family, quartiles from days with sales); `is_earthquake_period` from the "Terremoto Manabi" records | `sales` identical to original |
+| 15.12 | Date features | `year`, `month`, `day`, `day_of_week`, `day_name`, `week_of_year`, `quarter`, `is_weekend`, `is_payday` (15th and month end) | Range checks |
+| 15.13 | Dtypes | `family`, `city`, `state`, `type`, `cluster`, `day_name`, `transactions_fill_method` → category; helper `store_day_total_sales` dropped | Memory 2,127 MB → 1,135 MB |
+| 15.14 | Final Pydantic | `CleanSalesRow` on a 100,000-row random sample + pandas checks on all rows | 0 errors |
+
+### Notebook 04 — post-cleaning EDA
+
+16.1 loads the original merged CSV; 16.2 runs 11 yes/no integrity checks (rows, order, keys, unchanged sales/promotions/known transactions/known oil, missing flags); 16.3 compares missing values; 16.4 re-validates the checkpoint with Pydantic; 16.5 summarises observed versus filled transactions; 16.6–16.15 plot sales vs `sales_log1p`, observed vs filled transactions, filled oil prices, daily totals, holiday/event effects, weekday/weekend/payday, monthly pattern per year, the earthquake period, extreme flags by family and a store-day correlation heatmap (observed transactions only); 16.16 records the findings.
+
+### Fresh results (full run on 2026-11-04 with the original Kaggle CSVs)
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Shape | 3,000,888 × 17 | 3,000,888 × 38 |
+| Missing `transactions` | 245,784 | 0 (241,890 rows / 7,330 store-days set to 0; 3,894 rows / 118 store-days estimated) |
+| Missing `oil_price` | 928,422 | 1,782 (only 2013-01-01, the leading gap with no earlier price) |
+| Missing holiday text | 2,733,291 per column | 0 (`"No Event"`) |
+| Extreme-sales flags | – | 3,373 rows (0.11%), none removed |
+
+Main findings: `sales` skewness 7.36 → `sales_log1p` 0.41; 31.3% of rows are zero sales; weekend store-days sell about 39% more; payday only about 1% more; national-holiday store-days average 15,928 versus 12,619 on normal days; the earthquake period averaged 17% higher daily sales than the 30 days before; sales–transactions correlation 0.84 on observed store-days.
+
+### Run order
+
+1. Put the five Kaggle CSVs in `files/`.
+2. Run `01_data_merging.ipynb` from `notebooks/` (about 1 minute).
+3. Run `03_data_cleaning.ipynb` top to bottom (about 1 minute). It writes a CSV backup to `files/backups/` and `files/preparation_checkpoint.pkl`.
+4. Run `04_eda_after_cleaning.ipynb` top to bottom.
+
+Requirements: pandas, NumPy, matplotlib, seaborn, Pydantic v2, Jupyter. Checked with Python 3.13, pandas 2.3.2, Pydantic 2.13.5.
+
+### Limits and notes
+
+- Estimated transactions are derived from sales; use `transactions_fill_method == "observed"` when studying the sales–transactions relationship.
+- Zero transactions on zero-sales store-days is a cleaning assumption, not proof of closure.
+- Ratios and outlier limits use the whole dataset (EDA only); a future model must fit them on its training period.
+- Notebooks are committed without outputs, as before. The intro text of notebook 03 still describes the earlier state; section 15.4 explains this.
+- `tests/test_final_export.py` (from `main`) reads the final-export cell from `notebooks/main.ipynb`. The branch's older `main.ipynb` does not contain that cell, so the 4 tests error on this branch, with or without these changes.
