@@ -653,7 +653,7 @@ Branch: `Muhammad-Tahir-Hussain`. Author of the new sections: Muhammad Tahir Hus
 | 15.6 | Transactions = 0 | Missing transactions on store-days whose total sales are 0 | Only those cells change; known counts identical |
 | 15.7 | Transactions estimate | Missing transactions on positive-sales store-days = total sales × median(transactions / sales) for that store and weekday; rounded, at least 1; store median as fallback. New column `transactions_fill_method` (`observed`, `zero_sales_store_day`, `ratio_estimate`) | No NaN left; known counts identical |
 | 15.8 | Pydantic | `StoreDayTransactions`: whole number ≥ 0 per store-day; one value per store-day; stored as `int64` | 90,936 store-days, 0 errors |
-| 15.9 | Oil | `oil_price_missing` flag; daily calendar; forward fill up to 7 days (no future values); Pydantic `OilDay` | Known prices identical; only the leading gap remains |
+| 15.9 | Oil | `oil_price_missing` flag; daily calendar; forward fill up to 7 days (no future values); Pydantic `OilDay`; 15.9.2 gives the first date (2013-01-01, no earlier price) the next known price (2013-01-02, 93.14) | Known prices identical; no missing oil price left |
 | 15.10 | Holiday flags | From the original holiday rows: transferred-away records removed; `Holiday`/`Transfer`/`Additional`/`Bridge` = holiday; `Event`; `Work Day` is not a holiday. National → all stores, Regional → state, Local → city. Columns `is_holiday`, `is_national_holiday`, `is_regional_holiday`, `is_local_holiday`, `is_event`, `is_work_day`. Empty holiday text columns then filled with `"No Event"` | Row count unchanged; flags only where Part 1 found an event; transferred-only days have no flag |
 | 15.11 | Sales | Zeros kept; `sales_log1p`; `sales_extreme_flag` (log IQR, Q3 + 3×IQR within store/family, quartiles from days with sales); `is_earthquake_period` from the "Terremoto Manabi" records | `sales` identical to original |
 | 15.12 | Date features | `year`, `month`, `day`, `day_of_week`, `day_name`, `week_of_year`, `quarter`, `is_weekend`, `is_payday` (15th and month end) | Range checks |
@@ -670,7 +670,7 @@ Branch: `Muhammad-Tahir-Hussain`. Author of the new sections: Muhammad Tahir Hus
 | --- | --- | --- |
 | Shape | 3,000,888 × 17 | 3,000,888 × 38 |
 | Missing `transactions` | 245,784 | 0 (241,890 rows / 7,330 store-days set to 0; 3,894 rows / 118 store-days estimated) |
-| Missing `oil_price` | 928,422 | 1,782 (only 2013-01-01, the leading gap with no earlier price) |
+| Missing `oil_price` | 928,422 | 0 (520 dates forward-filled; 2013-01-01 filled with the next known price) |
 | Missing holiday text | 2,733,291 per column | 0 (`"No Event"`) |
 | Extreme-sales flags | – | 3,373 rows (0.11%), none removed |
 
@@ -709,7 +709,7 @@ New notebook [`notebooks/05_feature_engineering.ipynb`](notebooks/05_feature_eng
 | 17.9 | `store_open` (from each store's first sales date; 8 stores opened later, 222,057 rows before opening) |
 | 17.10 | Categorical encoding: one-hot `store_type_A–E` and 33 `family_*` columns; number codes `family_code`, `city_code`, `state_code`, `cluster_code` (mapping saved to `files/category_code_mapping.csv`) |
 | 17.11 | Removed leakage/non-feature columns: `transactions`, `transactions_missing`, `transactions_fill_method`, `sales_extreme_flag`, the 5 holiday text columns, `city`, `state`, `cluster`, `day_name` |
-| 17.12 | `sales_lag_364` empty values → `-1` plus `sales_lag_364_missing`; the first 43 days (2013-01-01 to 2013-02-12, 76,626 rows) without full history are removed. This also removes the only remaining missing oil price |
+| 17.12 | `sales_lag_364` empty values → `-1` plus `sales_lag_364_missing`; the first 43 days (2013-01-01 to 2013-02-12, 76,626 rows) without full history are removed. |
 | 17.13 | Pydantic `ModelRow` on a 100,000-row sample (0 errors) + pandas checks on all rows: no NaN, no infinity, all features numeric, ids unique, sales unchanged |
 | 17.14 | Saves `files/model_ready_data.pkl`, `files/feature_columns.txt` |
 
