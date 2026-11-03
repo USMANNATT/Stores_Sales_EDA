@@ -1,0 +1,50 @@
+digraph G {
+graph [rankdir=TB, bgcolor="#f5f7fb", pad="0.35", nodesep="0.30", ranksep="0.40", fontname="Arial", fontsize=21, labelloc=t, label="STORE SALES: DETAILED MERGE PIPELINE\nOwners, keys, transformations, checks, findings, and export recovery"];
+node [shape=box, style="rounded,filled", color="#c7d1df", penwidth=1.2, fontname="Arial", fontsize=12, margin="0.18,0.12"];
+edge [color="#56677f", penwidth=1.4, arrowsize=0.7, fontname="Arial", fontsize=10];
+base [label="BASE: train.csv\n3,000,888 sales-family rows | 6 columns\nid, date, store_nbr, family, sales, onpromotion", fillcolor="#dcecff"];
+subgraph cluster_usman { label="1. USMAN | Store information"; color="#89b4ec"; style="rounded";
+stores [label="stores.csv\n54 stores | 5 columns\n54 unique store_nbr values; 0 duplicates", fillcolor="#ffffff"];
+u [label="LEFT JOIN on store_nbr\nvalidate=many_to_one; indicator=True\nAdd city, state, type, cluster", fillcolor="#e7f0ff"];
+uf [label="CHECKS / FINDINGS\n3,000,888 matched; 0 unmatched\nAssert row count unchanged\nInspect _merge, then remove it", fillcolor="#ffffff"];
+uo [label="train_stores_merged\n3,000,888 rows x 10 columns", fillcolor="#dcecff"];
+stores -> u; u -> uo; u -> uf [style=dashed, arrowhead=none]; {rank=same; u; uf;}
+}
+base -> u;
+subgraph cluster_anas { label="2. ANAS | Transactions + missing-record investigation"; color="#66b79a"; style="rounded";
+transactions [label="transactions.csv\n83,488 store-day records | 3 columns\n0 duplicate date/store keys; 0 zero counts", fillcolor="#ffffff"];
+a [label="LEFT JOIN on date + store_nbr\nvalidate=many_to_one\nAdd transactions (store-day measure)", fillcolor="#e1f4ec"];
+af [label="LIVE READ-ONLY CHECK: 2026-10-28\n245,784 rows have missing transactions\n  242,536 with sales = 0\n  3,248 with sales > 0\n696,594 have positive transactions + sales = 0\nNo rows have recorded transactions = 0\nDecision: keep unknown transactions as NaN", fillcolor="#fff1cf"];
+ad [label="NOTEBOOK INVESTIGATION\n7,448 distinct missing store/date keys\nAll absent from source (diagnostic LEFT JOIN)\nStore 52: 51,678 earlier rows, all sales = 0\nStore 10: positive sales on 2013-06-19\nHoliday-date overlap alone does not explain gaps", fillcolor="#ffffff"];
+ao [label="train_stores_transactions_merged\n3,000,888 rows x 11 columns\nExport: train_sales_transactions_merged.csv", fillcolor="#dcf2e7"];
+transactions -> a; a -> ao; a -> af [style=dashed, arrowhead=none]; af -> ad [style=dashed, arrowhead=none]; {rank=same; a; af;}
+}
+uo -> a;
+subgraph cluster_tahir { label="3. MUHAMMAD TAHIR HUSSAIN | Oil prices"; color="#c2a2df"; style="rounded";
+oil [label="oil.csv: 1,218 rows | 2 columns\nPrepare oil_prices: copy selected columns\nRename dcoilwtico -> oil_price\nConvert date to datetime; sort by date", fillcolor="#ffffff"];
+t [label="LEFT JOIN on date\nAdd oil_price; no imputation\nCurrent code has no merge validate\nRow-count mismatch prints a warning", fillcolor="#f0e8fa"];
+tf [label="RECORDED NOTEBOOK FINDINGS\n43 existing oil rows have missing prices\n486 dates absent across full oil date range\n0 duplicate oil dates\nMerged: 928,422 rows lack oil price\n521 distinct sales dates affected\nSource-date and sales-date ranges differ", fillcolor="#ffffff"];
+to [label="train_stores_transactions_oil_merged\n3,000,888 rows x 12 columns\nExport: train_sales_transactions_oil_merged.csv", fillcolor="#eee2fa"];
+oil -> t; t -> to; t -> tf [style=dashed, arrowhead=none]; {rank=same; t; tf;}
+}
+ao -> t;
+subgraph cluster_hamza { label="4. HAMZA NOOR | Holidays/events by store and date"; color="#e4aa68"; style="rounded";
+holiday [label="holidays_events.csv: 350 records\n174 National | 24 Regional | 152 Local\nUse stores: store_nbr, city, state", fillcolor="#ffffff"];
+hm [label="NATIONAL: cross join all stores -> 9,396\nREGIONAL: inner join locale_name = state -> 42\nLOCAL: inner join locale_name = city -> 512\nExact matching; concatenate -> 9,950 event/store records", fillcolor="#fff0dc"];
+ha [label="GROUP BY date + store_nbr\nDrop null/duplicate field values; convert to text\nCombine distinct values with \" | \"\n9,601 unique store/date records\nPrevents event overlaps multiplying sales rows", fillcolor="#fff0dc"];
+h [label="LEFT JOIN on date + store_nbr\nvalidate=many_to_one\nAdd holiday_type, holiday_locale,\nholiday_locale_name, holiday_description,\nholiday_transferred", fillcolor="#fff0dc"];
+hf [label="RECORDED NOTEBOOK FINDINGS\n267,597 sales rows match holiday descriptions\n2,733,291 have no matched description\nTransferred status retained as text\nNo automatic date shifting or event exclusion\nIndependent field aggregation loses event pairing", fillcolor="#ffffff"];
+ho [label="train_stores_transactions_oil_holidays_merged\n3,000,888 rows x 17 columns", fillcolor="#ffe6c8"];
+holiday -> hm -> ha -> h -> ho; h -> hf [style=dashed, arrowhead=none]; {rank=same; h; hf;}
+}
+to -> h;
+export [label="FINAL EXPORT: write complete unique CSV first\nThen attempt replacement of the usual filename\nSuccess: train_sales_transactions_oil_holidays_merged.csv\nPermission denied: retain old CSV + report unique new CSV\nPartial write failure: remove partial file; retain old CSV", fillcolor="#e3e8f1"];
+ho -> export;
+legend [label="READING GUIDE\nAll four main joins preserve base sales rows.\nTransactions are store-day counts repeated across families.\nNaN means unknown; it is not a recorded zero.\nTransactions split: freshly checked read-only on 2026-10-28.\nOther counts: saved notebook evidence, not a fresh full run.\nVariable names use train_stores...; CSV filenames retain train_sales....", fillcolor="#ffffff"];
+export -> legend [style=dashed, arrowhead=none];
+
+// Keep each contributor stage below the previous output.
+uo -> transactions [style=invis];
+ao -> oil [style=invis];
+to -> holiday [style=invis];
+}
