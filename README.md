@@ -692,3 +692,25 @@ Requirements: pandas, NumPy, matplotlib, seaborn, Pydantic v2, Jupyter. Checked 
 - Ratios and outlier limits use the whole dataset (EDA only); a future model must fit them on its training period.
 - Notebooks are committed without outputs, as before. The intro text of notebook 03 still describes the earlier state; section 15.4 explains this.
 - `tests/test_final_export.py` (from `main`) reads the final-export cell from `notebooks/main.ipynb`. The branch's older `main.ipynb` does not contain that cell, so the 4 tests error on this branch, with or without these changes.
+
+## Feature engineering and model-ready data — 2026-11-04
+
+New notebook [`notebooks/05_feature_engineering.ipynb`](notebooks/05_feature_engineering.ipynb) (Muhammad Tahir Hussain, sections 17.1–17.14). Input: `files/preparation_checkpoint.pkl` from Part 3. **No train/validation/test split and no scaling** are done here; both belong to the modelling step and must use the training period only.
+
+| Section | Features / action |
+| --- | --- |
+| 17.2 | Checks that all 1,782 store/family series have all 1,684 dates before lagging |
+| 17.3 | `sales_lag_16/21/28/364`, `sales_rolling_mean_7/14/28`, `sales_rolling_std_7` on `sales_log1p`, all at least 16 days old (the Kaggle forecast horizon), so no future values leak |
+| 17.4 | `transactions_lag_16` (log); same-day `transactions` is removed because it is unknown when forecasting |
+| 17.5 | `onpromotion_log1p`, `has_promotion` |
+| 17.6 | `oil_price_change_7` |
+| 17.7 | `is_day_before_holiday`, `is_day_after_holiday` |
+| 17.8 | `month_sin/cos`, `day_of_week_sin/cos`, `days_to_christmas`, `is_month_start`, `is_month_end`, `day_of_year` |
+| 17.9 | `store_open` (from each store's first sales date; 8 stores opened later, 222,057 rows before opening) |
+| 17.10 | Categorical encoding: one-hot `store_type_A–E` and 33 `family_*` columns; number codes `family_code`, `city_code`, `state_code`, `cluster_code` (mapping saved to `files/category_code_mapping.csv`) |
+| 17.11 | Removed leakage/non-feature columns: `transactions`, `transactions_missing`, `transactions_fill_method`, `sales_extreme_flag`, the 5 holiday text columns, `city`, `state`, `cluster`, `day_name` |
+| 17.12 | `sales_lag_364` empty values → `-1` plus `sales_lag_364_missing`; the first 43 days (2013-01-01 to 2013-02-12, 76,626 rows) without full history are removed. This also removes the only remaining missing oil price |
+| 17.13 | Pydantic `ModelRow` on a 100,000-row sample (0 errors) + pandas checks on all rows: no NaN, no infinity, all features numeric, ids unique, sales unchanged |
+| 17.14 | Saves `files/model_ready_data.pkl`, `files/feature_columns.txt` |
+
+Fresh result: **2,924,262 rows × 89 columns** = `id`, `date`, targets `sales` and `sales_log1p`, and **85 numeric features**; about 778 MB in memory. Run after Part 3 (about 30 seconds).
