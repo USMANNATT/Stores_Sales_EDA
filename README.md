@@ -714,3 +714,7 @@ New notebook [`notebooks/05_feature_engineering.ipynb`](notebooks/05_feature_eng
 | 17.14 | Saves `files/model_ready_data.pkl`, `files/feature_columns.txt` |
 
 Fresh result: **2,924,262 rows × 89 columns** = `id`, `date`, targets `sales` and `sales_log1p`, and **85 numeric features**; about 778 MB in memory. Run after Part 3 (about 30 seconds).
+
+### Step explanations
+
+Every new step in notebooks 03, 04 and 05 now has a detailed beginner-friendly explanation in the same inline HTML/CSS card style as notebook 02: a blue card before the code (what, why, how, with tables, formulas and examples) and a green "Result" card after it with the numbers from the 2026-11-04 run. The code cells are unchanged.
