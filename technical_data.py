@@ -127,9 +127,10 @@ def get_histogram(database_url, total_rows, max_units=500, bins=25, column="sale
             """, (bins, max_units, bins, max_units))
             counts = {int(bucket): int(num) for bucket, num in cur.fetchall()}
     width = max_units / bins
+    precision = 2 if column == "sales_log1p" else 0
     return [
         {
-            "range": f"{i * width:,.0f}–{(i + 1) * width:,.0f}",
+            "range": f"{i * width:,.{precision}f}–{(i + 1) * width:,.{precision}f}",
             "from": i * width, "to": (i + 1) * width,
             "records": counts.get(i + 1, 0),
             "percent": 100 * counts.get(i + 1, 0) / total_rows if total_rows else 0,
