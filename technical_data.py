@@ -3,13 +3,19 @@
 Uses the two public Phase 1 views already published by the ETL loader.
 No datasets or cloud resources are modified by this module.
 """
+from contextlib import contextmanager
+
 import psycopg
 
 
+@contextmanager
 def _connect(database_url):
-    # Do not send a PostgreSQL startup "options" parameter: Neon pooled
-    # connections may reject it before any query executes.
-    return psycopg.connect(database_url, connect_timeout=15)
+    """Use transaction-local timeouts compatible with Neon connection pooling."""
+    with psycopg.connect(database_url, connect_timeout=15) as conn:
+        # SET LOCAL travels as a normal SQL command, not a PgBouncer startup
+        # option, and resets automatically at the end of the transaction.
+        conn.execute("SET LOCAL statement_timeout = '90000'")
+        yield conn
 
 
 def get_snapshot(database_url):
