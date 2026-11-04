@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 
 from technical_data import (
     duplicate_key_count, get_fill_methods, get_histogram,
-    get_sample, get_snapshot,
+    get_sample, get_snapshot, get_statistics,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -95,6 +95,11 @@ def note(message):
 @st.cache_data(ttl=3600, show_spinner=False)
 def snapshot_cached(database_url):
     return get_snapshot(database_url)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def statistics_cached(database_url):
+    return get_statistics(database_url)
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -190,8 +195,13 @@ if not url:
 with st.spinner("Reading live dataset statistics from Neon…"):
     try:
         snap = snapshot_cached(url)
-    except (psycopg.Error, ValueError, TypeError, KeyError):
-        st.error("Could not read the original and cleaned dataset views from Neon. Check database access and logs.")
+    except (psycopg.Error, ValueError, TypeError, KeyError) as error:
+        st.error("Could not load the dataset overview from Neon.")
+        st.caption(
+            f"Diagnostic: {type(error).__name__}"
+            + (f" · PostgreSQL code: {error.sqlstate}" if isinstance(error, psycopg.Error) and error.sqlstate else "")
+            + ". No database credentials are displayed."
+        )
         st.stop()
 
 st.markdown(
@@ -203,6 +213,21 @@ st.markdown(
     f'</div>',
     unsafe_allow_html=True,
 )
+
+# Keep the homepage and overview responsive: expensive percentiles and
+# skewness run only after selecting their sections (and cache for an hour).
+if section.startswith(("02", "05")):
+    with st.spinner("Calculating detailed sales statistics from Neon…"):
+        try:
+            snap.update(statistics_cached(url))
+        except psycopg.Error as error:
+            st.error("Detailed sales statistics could not be loaded.")
+            st.caption(
+                f"Diagnostic: {type(error).__name__}"
+                + (f" · PostgreSQL code: {error.sqlstate}" if error.sqlstate else "")
+            )
+            st.stop()
+
 
 if section.startswith("01"):
     section_head("01", "WHAT DO WE HAVE?", "Dataset Overview",
