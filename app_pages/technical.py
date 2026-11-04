@@ -1,19 +1,180 @@
+"""Technical dashboard — real database measures with an EDA-first explanation.
+
+The original sales quantities are preserved by the cleaning pipeline. The
+log1p feature is visualized separately to avoid misleading before/after plots.
+"""
 import os
+from html import escape
 from pathlib import Path
 
 import pandas as pd
+import plotly.graph_objects as go
 import psycopg
 import streamlit as st
 from dotenv import load_dotenv
 
-root = Path(__file__).resolve().parents[1]
-load_dotenv(root / ".env.local")
-load_dotenv(root / ".env")
+from technical_data import (
+    duplicate_key_count, get_fill_methods, get_histogram,
+    get_sample, get_snapshot,
+)
 
-st.title("Technical Dashboard")
-st.write("Retail Sales Analytics · Cleaned data statistics and distribution")
-if st.button("← Back to Home"):
-    st.switch_page("app_pages/home.py")
+ROOT = Path(__file__).resolve().parents[1]
+load_dotenv(ROOT / ".env.local")
+load_dotenv(ROOT / ".env")
+
+CYAN = "#22d3ee"
+VIOLET = "#a78bfa"
+GREEN = "#34d399"
+
+st.markdown("""
+<style>
+div[data-testid="stAppViewContainer"] {background: #05060a; color: #f2f2f7;}
+div[data-testid="stMainBlockContainer"] {max-width: 1360px; padding-top: 1.2rem; padding-bottom: 4rem;}
+section[data-testid="stSidebar"] {background: #0a0b11;}
+div[data-testid="stMetric"] {background:#0b0d14; border:1px solid #242732; padding:16px; border-radius:16px;}
+div[data-testid="stMetric"] label {color:#9b9caf;}
+h1, h2, h3 {letter-spacing:-.025em;}
+hr {border-color:#252733;}
+[data-testid="stExpander"] {background:#0e1018; border:1px solid #242733; border-radius:12px;}
+[data-testid="stDataFrame"] {border-radius:12px; overflow:hidden;}
+.hero-title {font-size:clamp(2rem,3.8vw,3.3rem);font-weight:800;line-height:1.12;
+ margin:.35rem 0 12px; letter-spacing:-.035em;
+ background:linear-gradient(95deg,#fff 2%,#22d3ee 63%,#a78bfa);
+ -webkit-background-clip:text;background-clip:text;color:transparent;}
+.hero-sub {color:#a2a6b8;font-size:1.07rem;line-height:1.65;max-width:820px;}
+.eyebrow {color:#22d3ee;font-family:monospace;font-size:.76rem;letter-spacing:.16em;font-weight:700;margin-top:18px;}
+.block-head {font-size:1.65rem;font-weight:750;margin:2px 0 9px;}
+.block-caption {color:#a1a6b7;margin:0 0 20px;line-height:1.6;}
+.stat-card {background:#0c0e16;border:1px solid #242733;border-radius:16px;padding:20px 19px;min-height:112px;}
+.stat-value {font-size:clamp(1.3rem,2.2vw,2.2rem);font-weight:750;line-height:1.15;
+ font-variant-numeric:tabular-nums; overflow-wrap:anywhere;}
+.stat-label {color:#969cb1;font-size:.82rem;margin-top:12px;}
+.stat-detail {color:#9aa1b0;font-size:.75rem;margin-top:7px;}
+.panel {background:#0b0d14;border:1px solid #232633;border-radius:15px;padding:17px 19px;
+  line-height:1.65;margin:10px 0 15px;}
+.panel strong {color:#f7faff;}
+.note {border-left:3px solid #22d3ee;background:#0d1a22;border-radius:0 12px 12px 0;
+ padding:12px 16px;margin:12px 0 20px;color:#cdd9e3;}
+.mini-pill {display:inline-flex;gap:8px;padding:6px 11px;margin:0 8px 8px 0;
+ border:1px solid #27303b;border-radius:99px;color:#b8bfcb;font-size:.82rem;}
+.mini-pill b {color:#f8faff;}
+.step-tile {border:1px solid #292c38;border-radius:15px;background:#0e1017;
+ padding:16px 14px;min-height:156px;margin-bottom:14px;}
+.step-no {color:#22d3ee;letter-spacing:.12em;font:700 .73rem monospace;}
+.step-title {color:#f4f4fb;font-weight:700;margin-top:10px;font-size:1.1rem;}
+.step-body {color:#a4a8b8;font-size:.83rem;line-height:1.5;margin-top:6px;}
+.step-badge {color:#34d399;font:.72rem monospace;margin-top:12px;}
+</style>
+""", unsafe_allow_html=True)
+
+
+def fmt(value, digits=0):
+    return "—" if value is None else f"{value:,.{digits}f}"
+
+
+def card(label, value, detail=""):
+    st.markdown(
+        f'<div class="stat-card"><div class="stat-value">{escape(str(value))}</div>'
+        f'<div class="stat-label">{escape(label)}</div>'
+        f'<div class="stat-detail">{escape(detail)}</div></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def section_head(number, question, title, caption):
+    st.markdown(f'<div class="eyebrow">{number} / {escape(question)}</div>'
+                f'<div class="block-head">{escape(title)}</div>'
+                f'<div class="block-caption">{escape(caption)}</div>',
+                unsafe_allow_html=True)
+
+
+def note(message):
+    st.markdown(f'<div class="note">{escape(message)}</div>', unsafe_allow_html=True)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def snapshot_cached(database_url):
+    return get_snapshot(database_url)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def histogram_cached(database_url, total_rows, max_units, bins, column):
+    return get_histogram(database_url, total_rows, max_units, bins, column)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def fill_cached(database_url):
+    return get_fill_methods(database_url)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def sample_cached(database_url):
+    return get_sample(database_url)
+
+
+def histogram_chart(rows, title, marker=CYAN, unit="Sales (units)"):
+    x = [r["range"] for r in rows]
+    y = [r["percent"] for r in rows]
+    nums = [r["records"] for r in rows]
+    labels = [f"{p:.1f}%" if p >= 1 else "" for p in y]
+    fig = go.Figure(
+        go.Bar(
+            x=x, y=y, marker_color=marker,
+            marker_line=dict(color="#171923", width=0.8),
+            text=labels, textposition="outside",
+            customdata=nums,
+            hovertemplate="%{x} " + unit + "<br>%{y:.2f}% of all records"
+                          "<br>%{customdata:,} rows<extra></extra>",
+        )
+    )
+    fig.update_layout(
+        title=dict(text=title, font=dict(size=17)),
+        paper_bgcolor="#0b0d14", plot_bgcolor="#0b0d14",
+        font=dict(color="#e5e7f1", size=12),
+        xaxis=dict(title=unit, tickangle=-40, showgrid=False, linecolor="#323644"),
+        yaxis=dict(title="Share of all sales records (%)", gridcolor="#252936",
+                   zerolinecolor="#303544", rangemode="tozero"),
+        margin=dict(t=56, l=46, r=16, b=66),
+        height=425, bargap=0.06,
+        hoverlabel=dict(bgcolor="#1b2030"),
+        showlegend=False,
+    )
+    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+
+
+def side_nav():
+    with st.sidebar:
+        st.markdown("### 📊 Ecuador · Sales")
+        st.caption("Technical Data Intelligence")
+        if st.button("← Back to Home", use_container_width=True):
+            st.switch_page("app_pages/home.py")
+        st.divider()
+        selected = st.radio(
+            "Sections", [
+                "01  Overview",
+                "02  Statistics",
+                "03  Data Quality",
+                "04  Cleaning & Transformation",
+                "05  Before vs After",
+                "06  Pipeline",
+                "07  ML Readiness",
+            ],
+            label_visibility="collapsed",
+        )
+        st.divider()
+        st.caption("Live Neon PostgreSQL data · cached for up to one hour")
+    return selected
+
+
+section = side_nav()
+st.markdown('<div class="eyebrow">TECHNICAL WORKSPACE · ETL + EDA</div>', unsafe_allow_html=True)
+st.markdown('<div class="hero-title">From raw sales to reliable analysis</div>',
+            unsafe_allow_html=True)
+st.markdown('<div class="hero-sub">Explore what the original data contained, '
+            'how the cleaning pipeline prepared it, and what is available for '
+            'future machine-learning work. Every statistic comes from the '
+            'deployed datasets, not sample values.</div>',
+            unsafe_allow_html=True)
 
 url = os.getenv("DATABASE_URL")
 if not url:
@@ -21,94 +182,279 @@ if not url:
         url = st.secrets.get("DATABASE_URL")
     except (FileNotFoundError, KeyError):
         url = None
+
 if not url:
-    st.info("The dataset connection has not been configured yet.")
+    st.warning("DATABASE_URL is not configured. Add it in Streamlit app secrets to load the analytics.")
     st.stop()
 
+with st.spinner("Reading live dataset statistics from Neon…"):
+    try:
+        snap = snapshot_cached(url)
+    except (psycopg.Error, ValueError, TypeError, KeyError):
+        st.error("Could not read the original and cleaned dataset views from Neon. Check database access and logs.")
+        st.stop()
 
-@st.cache_data(ttl=3600, show_spinner="Loading dataset overview…")
-def load_overview(database_url):
-    with psycopg.connect(database_url, connect_timeout=15) as connection:
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT count(*) FROM public.sales_before_cleaning")
-            before_count = cursor.fetchone()[0]
-            cursor.execute("""
-                SELECT count(*), count(DISTINCT store_nbr), count(DISTINCT family),
-                       count(sales), avg(sales::double precision),
-                       percentile_cont(0.5) WITHIN GROUP (ORDER BY sales::double precision),
-                       stddev_samp(sales::double precision),
-                       min(sales::double precision), max(sales::double precision),
-                       percentile_cont(0.99) WITHIN GROUP (ORDER BY sales::double precision)
-                FROM public.sales_after_cleaning
-            """)
-            after_count, stores, families, count, mean, median, stddev, low, high, p99 = cursor.fetchone()
-            if not count:
-                return before_count, after_count, stores, families, None, None
+st.markdown(
+    f'<div style="margin:15px 0 20px">'
+    f'<span class="mini-pill"><b>{snap["original_count"]:,}</b> original rows</span>'
+    f'<span class="mini-pill"><b>{snap["cleaned_count"]:,}</b> cleaned rows</span>'
+    f'<span class="mini-pill"><b>{snap["stores"]}</b> stores</span>'
+    f'<span class="mini-pill"><b>{snap["families"]}</b> families</span>'
+    f'</div>',
+    unsafe_allow_html=True,
+)
 
-            # The final bin includes all values at or above the 99th percentile.
-            # The first 50 bins use the original sales units, with no transformation.
-            upper = p99 if p99 > low else high
-            if upper == low:
-                cursor.execute("SELECT count(*) FROM public.sales_after_cleaning WHERE sales IS NOT NULL")
-                bins = [(1, cursor.fetchone()[0])]
-                skew = None
-            else:
-                cursor.execute("""
-                    SELECT CASE WHEN sales::double precision >= %s THEN 51
-                                ELSE width_bucket(sales::double precision, %s, %s, 50) END AS bin,
-                           count(*),
-                           sum(power((sales::double precision - %s) / NULLIF(%s, 0), 3))
-                    FROM public.sales_after_cleaning
-                    WHERE sales IS NOT NULL
-                    GROUP BY 1 ORDER BY 1
-                """, (upper, low, upper, mean, stddev))
-                rows = cursor.fetchall()
-                bins = [(row[0], row[1]) for row in rows]
-                skew_sum = sum(row[2] or 0 for row in rows)
-                skew = count * skew_sum / ((count - 1) * (count - 2)) if count > 2 and stddev else None
-            statistics = (count, mean, median, skew, low, high, upper)
-            return before_count, after_count, stores, families, statistics, bins
+if section.startswith("01"):
+    section_head("01", "WHAT DO WE HAVE?", "Dataset Overview",
+                 "Two separate SQL views: the original merged dataset and the cleaned preparation checkpoint.")
+    a, b, c, d = st.columns(4, gap="medium")
+    with a: card("Before cleaning", fmt(snap["original_count"]), "Original merged rows")
+    with b: card("After cleaning", fmt(snap["cleaned_count"]), "Prepared rows")
+    with c: card("Stores", fmt(snap["stores"]), "Store numbers 1–54")
+    with d: card("Product families", fmt(snap["families"]), "Categories, not individual SKUs")
+    a, b, c = st.columns(3)
+    with a: st.metric("Data starts", snap["date_from"])
+    with b: st.metric("Data ends", snap["date_to"])
+    with c: st.metric("PostgreSQL database size", f'{snap["database_bytes"] / 1024**2:,.0f} MiB')
+    note("Database size includes storage overhead and indexes; it is not the CSV or DataFrame size.")
+    original_fields = [v for v in snap["schema"] if v[0] == "sales_before_cleaning"]
+    cleaned_fields = [v for v in snap["schema"] if v[0] == "sales_after_cleaning"]
+    st.markdown("#### Columns and data types")
+    a, b = st.columns(2)
+    with a: card("Original columns", len(original_fields), "Merged before cleaning")
+    with b: card("Cleaned columns", len(cleaned_fields), "Includes derived features")
+    with st.expander("Explore the full column dictionary"):
+        data = pd.DataFrame(cleaned_fields, columns=["View", "Column", "SQL type"])
+        st.dataframe(data[["Column", "SQL type"]], use_container_width=True, hide_index=True)
+    with st.expander("Preview eight real cleaned records"):
+        try:
+            cols, values = sample_cached(url)
+            st.dataframe(pd.DataFrame(values, columns=cols), use_container_width=True, hide_index=True)
+        except psycopg.Error:
+            st.info("The sample cannot be loaded right now.")
 
 
-try:
-    before, after, stores, families, stats, bins = load_overview(url)
-except psycopg.Error:
-    st.error("The dataset overview is unavailable. Please check the database connection and dataset tables.")
-    st.stop()
+elif section.startswith("02"):
+    section_head("02", "HOW IS IT DISTRIBUTED?", "Statistical Analysis",
+                 "Actual cleaned sales values; the original quantity column has not been scaled or overwritten.")
+    cols = st.columns(5)
+    stats = [
+        ("Mean", fmt(snap["mean"], 2), "Units per sales record"),
+        ("Median", fmt(snap["median"], 2), "Middle observation"),
+        ("Std. deviation", fmt(snap["std"], 2), "Spread of sales"),
+        ("Variance", fmt(snap["variance"], 0), "Squared units"),
+        ("Skewness", f'{snap["skewness"]:+.2f}' if snap["skewness"] is not None else "—", "Right-tail asymmetry"),
+    ]
+    for col, (label, value, extra) in zip(cols, stats):
+        with col: card(label, value, extra)
+    if snap["skewness"] is not None:
+        note("Positive skewness means most observations are small while a few have very large sales. A high mean compared with the median supports this interpretation.")
+    st.markdown("#### Sales percentiles")
+    cols = st.columns(5)
+    for col, (name, value) in zip(cols, snap["percentiles"].items()):
+        with col: card(name, fmt(value, 1), "Sales units")
+    st.markdown("#### Sales range distribution")
+    upper = st.select_slider("Zoom to sales units", options=[250, 500, 1000, 2500, 5000],
+                             value=500)
+    with st.spinner("Counting sales in each range…"):
+        try:
+            rows = histogram_cached(url, snap["cleaned_count"], upper, 25, "sales")
+            histogram_chart(rows, f"Sales distribution: 0–{upper:,} units")
+            shown = sum(r["records"] for r in rows)
+            st.caption(f'{shown:,} of {snap["cleaned_count"]:,} records ({100*shown/snap["cleaned_count"]:.1f}%) '
+                       "are in the selected range. Percentages use all cleaned records as their denominator.")
+        except psycopg.Error:
+            st.warning("The histogram query did not complete. Try again later.")
+    with st.expander("What do the percentiles and bins mean?"):
+        st.write("The 50th percentile is the median. The 99th percentile is the sales value at or below which about 99% of records fall. Each chart bar counts a range of sales values, not one individual value.")
+        st.write("A large first bar includes zero sales and other small sales values in that interval.")
 
-st.subheader("Dataset overview")
-cols = st.columns(4)
-cols[0].metric("Before cleaning", f"{before:,} records")
-cols[1].metric("After cleaning", f"{after:,} records")
-cols[2].metric("Stores", f"{stores:,}")
-cols[3].metric("Product families", f"{families:,}")
 
-if stats is None:
-    st.info("The cleaned dataset does not contain sales values yet.")
-    st.stop()
+elif section.startswith("03"):
+    section_head("03", "WHAT NEEDED ATTENTION?", "Data Quality",
+                 "Compare missing-value counts and inspect recorded zero sales and extreme-value flags.")
+    a, b, c, d = st.columns(4)
+    with a: card("Zero-sales rows", fmt(snap["zeros"]),
+                 f'{snap["zeros"] / snap["cleaned_count"] * 100:.1f}% of cleaned rows')
+    with b: card("Original transaction gaps", fmt(snap["transactions_missing_flag"]),
+                 "Store-day values repeated by family")
+    with c: card("Original oil-price gaps", fmt(snap["oil_missing_flag"]),
+                 "Missing values before filling")
+    with d: card("Extreme sales flagged", fmt(snap["extreme"]),
+                 "Investigated, not deleted")
+    quality_rows = [
+        {"Column": key, "Original missing": snap["missing_before"][key],
+         "Cleaned missing": snap["missing_after"][key]}
+        for key in ("transactions", "oil_price", "holiday_description")
+    ]
+    st.markdown("#### Missing values, before and after")
+    st.dataframe(pd.DataFrame(quality_rows), use_container_width=True, hide_index=True)
+    fig = go.Figure()
+    fig.add_trace(go.Bar(name="Original", x=[r["Column"] for r in quality_rows],
+                         y=[r["Original missing"] for r in quality_rows], marker_color=VIOLET))
+    fig.add_trace(go.Bar(name="Cleaned", x=[r["Column"] for r in quality_rows],
+                         y=[r["Cleaned missing"] for r in quality_rows], marker_color=GREEN))
+    fig.update_layout(barmode="group", height=350, paper_bgcolor="#0b0d14",
+                      plot_bgcolor="#0b0d14", font_color="#e5e7f1",
+                      yaxis_title="Missing sales-row values", margin=dict(t=28,b=40),
+                      yaxis_gridcolor="#252936", legend_orientation="h")
+    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+    note("Missing holiday descriptions are not errors in sales. In the cleaned dataset they are labeled 'No Event'. Missing transaction counts represent repeated family-level rows, not distinct store-days.")
+    with st.expander("Check duplicate store/date/family keys (optional, slow)"):
+        st.caption("This runs an exact uniqueness query across all cleaned rows.")
+        if st.button("Run duplicate-key check"):
+            with st.spinner("Checking all record keys…"):
+                try:
+                    duplicates = duplicate_key_count(url)
+                    st.success(f"{duplicates:,} duplicate keys found" if duplicates == 0
+                               else f"Found {duplicates:,} duplicate keys to investigate.")
+                except psycopg.Error:
+                    st.error("The key check did not finish.")
 
-count, mean, median, skew, low, high, upper = stats
-st.subheader("Cleaned sales distribution")
-cols = st.columns(3)
-cols[0].metric("Mean sales", f"{mean:,.2f} units")
-cols[1].metric("Median sales", f"{median:,.2f} units")
-cols[2].metric("Skewness", f"{skew:+.2f}" if skew is not None else "Not defined")
-if skew is not None:
-    direction = "positively" if skew > 0 else "negatively" if skew < 0 else "symmetrically"
-    st.write(f"The cleaned sales distribution is {direction} skewed.")
 
-if upper == low:
-    st.write(f"All {count:,} recorded sales values are {low:,.2f} units.")
-else:
-    counts = dict(bins)
-    width = (upper - low) / 50
-    chart_data = pd.DataFrame({
-        "Sales (units)": [low + width * (i + 0.5) for i in range(50)],
-        "Records": [counts.get(i + 1, 0) for i in range(50)],
-    }).set_index("Sales (units)")
-    st.bar_chart(chart_data, color="#277f91", x_label="Sales (units)", y_label="Number of records")
-    st.caption(
-        f"The chart shows values below {upper:,.2f} units in 50 equal-width bins. "
-        f"The remaining {counts.get(51, 0):,} records are at or above that value; "
-        f"the maximum is {high:,.2f} units. All sales values remain in their original units."
+elif section.startswith("04"):
+    section_head("04", "HOW WAS THE DATA PREPARED?", "Cleaning & Transformation",
+                 "The methods below come from the project's Part 3 cleaning notebook; quantities come from Neon.")
+    tab1, tab2, tab3, tab4 = st.tabs(
+        ["Transactions", "Oil prices", "Holidays", "Sales & time features"]
     )
+    with tab1:
+        st.markdown("#### Filling missing store-day transactions")
+        st.write("When a store-day had zero total sales, missing transactions were set to zero. For positive-sales store-days, transactions were estimated using the median transactions-to-sales ratio for the same store and weekday, with a store-wide fallback.")
+        st.write("Estimates were rounded to whole transactions and kept distinct from observed values.")
+        try:
+            methods = fill_cached(url)
+            st.dataframe(pd.DataFrame(methods, columns=["Method", "Sales rows"]),
+                         use_container_width=True, hide_index=True)
+            st.caption("Counts are sales-family rows, not unique store-days.")
+        except psycopg.Error:
+            st.info("The transaction filling breakdown is temporarily unavailable.")
+    with tab2:
+        st.markdown("#### Missing daily WTI oil prices")
+        st.write("The cleaning notebook created an original-missingness flag, built a complete date calendar, and forward-filled oil prices with a maximum gap of seven days.")
+        st.write("The leading date without a prior price was filled using the first available subsequent price. Originally observed prices were preserved.")
+        st.metric("Originally missing oil-price sales rows", f'{snap["oil_missing_flag"]:,}')
+        st.metric("Still missing in cleaned dataset", f'{snap["missing_after"]["oil_price"]:,}')
+    with tab3:
+        st.markdown("#### Store-specific holidays and events")
+        st.write("National events apply to every store; regional events match the store's state; local events match its city.")
+        st.write("Records marked as transferred away from their original date were excluded when generating active holiday flags; 'Transfer' records represent observed transferred dates. Missing event text was labeled 'No Event'.")
+        st.write("The cleaned dataset includes holiday, event, work-day, and national/regional/local indicator columns.")
+    with tab4:
+        st.markdown("#### Sales treatment and engineered features")
+        st.write("Original sales quantities were NOT capped, deleted, or replaced. A separate sales_log1p feature was added so analysts can visualize the long right tail on a more compact scale.")
+        st.write("Extreme-value flags use the positive-sales log distribution inside each store and product family, with a 3 × IQR upper threshold; flagged values are retained.")
+        st.write("Calendar features include year, month, weekday, weekend, quarter, and the 15th/end-of-month payday indicator.")
+        st.metric("Extreme-value rows flagged", f'{snap["extreme"]:,}')
+    with st.expander("Sources in the existing repository"):
+        st.markdown("- [Part 3 — Cleaning notebook](https://github.com/USMANNATT/Stores_Sales_EDA/blob/codex/phase1-deployment/notebooks/03_data_cleaning.ipynb)")
+        st.markdown("- [Part 4 — Cleaned data EDA](https://github.com/USMANNATT/Stores_Sales_EDA/blob/codex/phase1-deployment/notebooks/04_eda_after_cleaning.ipynb)")
+        st.caption("These describe the stored checkpoint. No new cleaning runs when this dashboard opens.")
+
+
+elif section.startswith("05"):
+    section_head("05", "WHAT CHANGED?", "Before vs After",
+                 "Cleaning improved completeness and added features; it did not alter the measured sales units.")
+    a, b, c = st.columns(3)
+    with a: card("Original sales mean", fmt(snap["mean"], 2), "Unchanged by cleaning")
+    with b: card("Cleaned sales mean", fmt(snap["mean"], 2), "Same original sales field")
+    with c: card("Original & cleaned skew", f'{snap["skewness"]:+.2f}' if snap["skewness"] is not None else "—",
+                 "Same raw sales distribution")
+    note("The original and cleaned data share the same sales values. A lower skewness can only be shown for the separate logarithmic feature, not for unchanged raw sales.")
+    view = st.radio("Choose a distribution", [
+        "Original sales", "Cleaned sales", "Cleaned log1p feature"
+    ], horizontal=True)
+    if view == "Cleaned log1p feature":
+        import math
+        upper = math.log1p(snap["max"]) if snap["max"] is not None else 12
+        upper = max(upper, 0.1)
+        column = "sales_log1p"
+        title = "Cleaned log(1 + sales) feature"
+        unit = "log(1 + sales)"
+        color = GREEN
+    else:
+        upper = 500
+        column = "sales"
+        title = view + " — 0–500 units"
+        unit = "Sales (units)"
+        color = CYAN if view == "Original sales" else VIOLET
+    with st.spinner("Building the real distribution…"):
+        try:
+            rows = histogram_cached(url, snap["cleaned_count"], upper, 25, column)
+            histogram_chart(rows, title, color, unit)
+        except psycopg.Error:
+            st.warning("The distribution could not be loaded.")
+    st.caption("For the original-sales view, the stored cleaned sales column is used because the ETL loader preserves that column exactly from the original dataset.")
+    st.markdown("#### What cleaning changed")
+    comparisons = pd.DataFrame([
+        {"Measure": "Number of records", "Before": snap["original_count"], "After": snap["cleaned_count"]},
+        {"Measure": "Missing transactions", "Before": snap["missing_before"]["transactions"],
+         "After": snap["missing_after"]["transactions"]},
+        {"Measure": "Missing oil prices", "Before": snap["missing_before"]["oil_price"],
+         "After": snap["missing_after"]["oil_price"]},
+        {"Measure": "Missing holiday descriptions", "Before": snap["missing_before"]["holiday_description"],
+         "After": snap["missing_after"]["holiday_description"]},
+    ])
+    st.dataframe(comparisons, use_container_width=True, hide_index=True)
+
+
+elif section.startswith("06"):
+    section_head("06", "HOW DOES DATA MOVE?", "ETL + EDA Pipeline",
+                 "The six real project stages: from downloaded Kaggle CSVs to this deployed database dashboard.")
+    steps = [
+        ("01", "Extract", "Manually download Kaggle CSV sources; preserve the originals.", "Source files"),
+        ("02", "Merge", "Join stores, transactions, oil prices and location-specific events.", f'{snap["original_count"]:,} records'),
+        ("03", "EDA · Original", "Investigate skewness, zero sales, store differences and daily/monthly trends.", "Part 2 notebook"),
+        ("04", "Clean & Validate", "Impute with flags, create time features, check constraints with pandas and Pydantic.", "Part 3 notebook"),
+        ("05", "EDA · Cleaned", "Re-check missingness and compare original vs prepared data.", "Part 4 notebook"),
+        ("06", "Load & Deploy", "Store both versions in Neon and serve read-only analysis in Streamlit.", f'{snap["cleaned_count"]:,} records'),
+    ]
+    for start in (0, 3):
+        cols = st.columns(3, gap="medium")
+        for col, (number, name, detail, tag) in zip(cols, steps[start:start + 3]):
+            with col:
+                st.markdown(f'<div class="step-tile"><div class="step-no">STAGE {number}</div>'
+                            f'<div class="step-title">{escape(name)}</div>'
+                            f'<div class="step-body">{escape(detail)}</div>'
+                            f'<div class="step-badge">{escape(tag)}</div></div>',
+                            unsafe_allow_html=True)
+    note("Extract here means the CSV files were downloaded from Kaggle. It does not claim that the files were fetched by a live API. The pipeline runs separately from the website.")
+    st.markdown("#### Dataset integrity")
+    a, b = st.columns(2)
+    with a: st.metric("Original view", f'{snap["original_count"]:,} rows')
+    with b: st.metric("Cleaned view", f'{snap["cleaned_count"]:,} rows')
+    st.write("The loader checks row counts, sales totals, IDs and sampled column values when publishing both SQL views. The cleaning notebook includes a 100,000-row Pydantic sample and additional full-column assertions; that is not a claim of full-row Pydantic validation.")
+    st.markdown("[Review the existing ETL loader](https://github.com/USMANNATT/Stores_Sales_EDA/blob/codex/phase1-deployment/scripts/load_phase1_data.py)")
+
+
+else:
+    section_head("07", "WHAT COMES NEXT?", "Machine Learning Readiness",
+                 "Inspect available engineered features without claiming a forecasting model has already been trained.")
+    features = [v for v in snap["schema"] if v[0] == "sales_after_cleaning"]
+    data = pd.DataFrame(features, columns=["Dataset", "Feature", "SQL type"])[["Feature", "SQL type"]]
+    a, b, c = st.columns(3)
+    with a: card("Cleaned rows", fmt(snap["cleaned_count"]), "SQL-accessible")
+    with b: card("Available features", len(features), "Columns in the cleaned view")
+    with c: card("Sales unit values", "Preserved", "Original target not modified")
+    st.markdown("#### Feature dictionary")
+    st.dataframe(data, use_container_width=True, hide_index=True)
+    st.download_button(
+        "⬇ Download feature dictionary (CSV)",
+        data=data.to_csv(index=False),
+        file_name="cleaned_feature_dictionary.csv",
+        mime="text/csv",
+        use_container_width=False,
+    )
+    st.markdown("#### Next steps before ML training")
+    for msg in [
+        "Use time-based train, validation and test splits, not random shuffling.",
+        "Keep the raw sales target separate from transformed inputs and imputation flags.",
+        "Check for future-data leakage in rolling, lag and holiday-derived features.",
+        "Compare a simple baseline against more complex models only after validation.",
+        "Export the complete cleaned dataset to Parquet from the ETL/database workflow; the dashboard does not fabricate or duplicate a 3-million-row download.",
+    ]:
+        st.markdown(f'<div class="panel">✓ {escape(msg)}</div>', unsafe_allow_html=True)
+    note("EDA and data cleaning are complete project stages; model training and verified forecasting accuracy are not presented as accomplished.")
+
+st.markdown("---")
+st.caption("Retail Sales Analytics · Technical workspace · Original and cleaned SQL views from Neon · Read-only dashboard")
