@@ -718,3 +718,37 @@ Fresh result: **2,924,262 rows × 89 columns** = `id`, `date`, targets `sales` a
 ### Step explanations
 
 Every new step in notebooks 03, 04 and 05 now has a detailed beginner-friendly explanation in the same inline HTML/CSS card style as notebook 02: a blue card before the code (what, why, how, with tables, formulas and examples) and a green "Result" card after it with the numbers from the 2026-11-04 run. The code cells are unchanged.
+
+## Interactive EDA website (Streamlit) — 2026-11-05
+
+Branch: `streamlit-eda-app`. A seven-page Streamlit site that presents the whole project: raw data, ETL and cleaning, validation, EDA and features.
+
+| Page | What it shows |
+| --- | --- |
+| Overview | Animated hero (sales line drawn over five years, counters), the data grain, the five source files, key findings |
+| The raw data | One view per CSV before cleaning: column dictionary ("what it is / what it tells us"), facts, and interactive charts (log/linear sales histogram, family ranking, store treemap, missing-transaction heatmap, oil gaps, holiday timeline, transferred-holiday pairs) |
+| ETL & cleaning | Animated join pipeline with row counts, join checks, missing values before/after, the cleaning ledger, filled transactions and oil, holiday flags |
+| Validation | 11 integrity checks, the four Pydantic models with field rules and results, a column coverage matrix, a live re-run button and a "try to break it" form |
+| Explore sales | Ten chapters: time series with click-to-explain, weekday × month rhythm, holidays (lift per holiday, Christmas countdown), families (seasonal index), stores, promotions, oil, earthquake, distributions/outliers, correlations |
+| Chart studio | Any table, any x/y/colour, chart type, aggregation, log axes, trend line, filters; click a point to compare it with its neighbours; download the data behind the chart |
+| Features | The no-leakage rule, feature groups, correlation of every feature with the target, encoding |
+
+Every chart has hover details and a caption underneath (figure number, chart type, what it shows, how to read it). Clicking a point on the time series opens a summary of that day: value, change against the 7 days before and after and against nearby same weekdays, and the likely reasons ranked from the data (holiday or event names, weekday, closed or not-yet-open stores, promotions, transactions, filled values, oil, payday, earthquake).
+
+### Run locally
+
+```bash
+pip install -r requirements.txt
+python app/prepare_data.py   # only needed after re-running notebooks 01, 03 and 05
+streamlit run app/streamlit_app.py
+```
+
+`app/prepare_data.py` reads the git-ignored files in `files/` (Kaggle CSVs, notebook outputs) and writes `app/data/` (about 5 MB): aggregates per day, store-day, family-day and store-family, the small stores/oil/holiday tables, two 150,000-row random samples (5%) for distribution charts, real Pydantic validation results and feature correlations. The app only reads `app/data/`, so it runs without the raw data.
+
+### Deploy on Streamlit Community Cloud
+
+1. Sign in at share.streamlit.io with a GitHub account that has access to this repository.
+2. Create app → repository `USMANNATT/Stores_Sales_EDA`, branch `streamlit-eda-app`, main file `app/streamlit_app.py`, Python 3.12.
+3. Under App settings → General → custom subdomain, choose e.g. `stores-sales-eda` → `https://stores-sales-eda.streamlit.app`.
+
+Design: Instrument Serif (headings), Geist (text) and Geist Mono (numbers) on a paper-toned palette (persimmon, deep teal, ochre, moss). Motion is CSS only (staggered reveals, drawn SVG line, counters) and respects reduced-motion settings.

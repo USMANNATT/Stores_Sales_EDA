@@ -15,3 +15,7 @@ datasets/
 __pycache__/
 .venv/
 .env
+
+# The Streamlit app ships small, aggregated summaries (a few MB) so it can be deployed.
+!app/data/
+!app/data/*.parquet
