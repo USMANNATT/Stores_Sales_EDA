@@ -606,49 +606,102 @@ elif section.startswith("04"):
 
 
 elif section.startswith("05"):
-    section_head("05", "WHAT CHANGED?", "Before vs After",
-                 "Cleaning improved completeness and added features; it did not alter the measured sales units.")
-    a, b, c = st.columns(3)
-    with a: card("Original sales mean", fmt(snap["mean"], 2), "Unchanged by cleaning")
-    with b: card("Cleaned sales mean", fmt(snap["mean"], 2), "Same original sales field")
-    with c: card("Original & cleaned skew", f'{snap["skewness"]:+.2f}' if snap["skewness"] is not None else "—",
-                 "Same raw sales distribution")
-    note("The original and cleaned data share the same sales values. A lower skewness can only be shown for the separate logarithmic feature, not for unchanged raw sales.")
-    view = st.radio("Choose a distribution", [
-        "Original sales", "Cleaned sales", "Cleaned log1p feature"
-    ], horizontal=True)
-    if view == "Cleaned log1p feature":
+    section_head("05", "WHAT ACTUALLY CHANGED?", "Before vs After",
+                 "Compare the original 17-column merged dataset with the 38-column cleaned dataset.")
+
+    original_cols = sum(t == "sales_before_cleaning" for t, _, _ in snap["schema"])
+    cleaned_cols = sum(t == "sales_after_cleaning" for t, _, _ in snap["schema"])
+    a, b, c = st.columns(3, gap="medium")
+    with a: card("Original records", f'{snap["original_count"]:,}', f"{original_cols} source + merged columns")
+    with b: card("Prepared records", f'{snap["cleaned_count"]:,}', f"{cleaned_cols} columns after cleaning")
+    with c: card("Raw sales skewness", f'{snap["skewness"]:+.2f}' if snap["skewness"] is not None else "—",
+                 "Same in both versions; target unchanged")
+
+    st.markdown(
+        '<div class="comparison-tip"><strong>Important:</strong> Cleaning filled missing '
+        'contextual fields and added features, but it did <strong>not</strong> modify '
+        'the original sales quantities. The raw mean, median, histogram and skewness '
+        'therefore match in both versions. The log-transformed feature is separate.</div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown("#### Side-by-side comparison table")
+    comp = pd.DataFrame([
+        ("Records", f'{snap["original_count"]:,}', f'{snap["cleaned_count"]:,}', "All original rows retained"),
+        ("Columns", f"{original_cols}", f"{cleaned_cols}", f"+{cleaned_cols - original_cols} features / prepared fields"),
+        ("Mean sales", fmt(snap["mean"], 2), fmt(snap["mean"], 2), "Sales values unchanged"),
+        ("Median sales", fmt(snap["median"], 2), fmt(snap["median"], 2), "Sales values unchanged"),
+        ("Sales skewness", fmt(snap["skewness"], 2), fmt(snap["skewness"], 2), "Raw sales still skewed"),
+        ("Zero-sales records", f'{snap["zeros"]:,}', f'{snap["zeros"]:,}', "Zeros preserved"),
+        ("Missing transactions", f'{snap["missing_before"]["transactions"]:,}',
+         f'{snap["missing_after"]["transactions"]:,}', "Zero-fill / ratio-based estimate"),
+        ("Missing oil-price values", f'{snap["missing_before"]["oil_price"]:,}',
+         f'{snap["missing_after"]["oil_price"]:,}', "Date-based forward-fill and leading-date fill"),
+        ("Missing holiday text", f'{snap["missing_before"]["holiday_description"]:,}',
+         f'{snap["missing_after"]["holiday_description"]:,}', 'Unrecorded text labeled "No Event"'),
+        ("log(1 + sales) feature", "Not present", "Available", "Separate feature for analysis"),
+    ], columns=["Measure", "Before cleaning", "After cleaning", "What changed?"])
+    st.dataframe(comp, hide_index=True, use_container_width=True, height=398)
+    st.caption("All counts are from the two stored Neon datasets. These missing-value counts refer to sales-family rows.")
+
+    st.markdown("#### Same records, two versions")
+    st.write("These two small tables show identical sales-record IDs on both sides, "
+             "prioritizing examples where a transaction or oil price was missing in the original.")
+    try:
+        columns, records = comparison_cached(url)
+        pairs = pd.DataFrame(records, columns=columns)
+        if not pairs.empty:
+            before_view = pairs[[
+                "id", "date", "store_nbr", "family", "sales",
+                "before_transactions", "before_oil_price",
+            ]].rename(columns={
+                "store_nbr": "Store", "family": "Product family",
+                "sales": "Sales", "before_transactions": "Transactions",
+                "before_oil_price": "Oil price", "date": "Date", "id": "ID",
+            })
+            after_view = pairs[[
+                "id", "date", "store_nbr", "family", "sales",
+                "after_transactions", "after_oil_price", "fill_method",
+            ]].rename(columns={
+                "store_nbr": "Store", "family": "Product family",
+                "sales": "Sales", "after_transactions": "Transactions",
+                "after_oil_price": "Oil price", "date": "Date",
+                "id": "ID", "fill_method": "How filled",
+            })
+            left, right = st.columns(2, gap="medium")
+            with left:
+                st.markdown("**Original records** · missing values visible")
+                st.dataframe(before_view, hide_index=True, use_container_width=True, height=330)
+            with right:
+                st.markdown("**Prepared records** · values and fill methods")
+                st.dataframe(after_view, hide_index=True, use_container_width=True, height=330)
+            st.caption("Rows are paired by original ID. Only eight illustrative records are fetched; the whole dataset is not downloaded.")
+        else:
+            st.info("No incomplete source rows were found for a before/after sample.")
+    except psycopg.Error:
+        st.warning("The paired sample could not be loaded right now; the full comparison above remains available.")
+
+    st.markdown("#### Explore the distribution")
+    view = st.radio(
+        "Switch between raw sales and the transformed feature",
+        ["Original sales", "Prepared sales", "Prepared log1p feature"],
+        horizontal=True, key="compare_distribution",
+    )
+    if view == "Prepared log1p feature":
         import math
-        upper = math.log1p(snap["max"]) if snap["max"] is not None else 12
-        upper = max(upper, 0.1)
-        column = "sales_log1p"
-        title = "Cleaned log(1 + sales) feature"
-        unit = "log(1 + sales)"
-        color = GREEN
+        upper = max(math.log1p(snap["max"]), 0.1) if snap["max"] is not None else 12
+        column, title, unit, color = "sales_log1p", "Prepared log(1 + sales)", "log(1 + sales)", GREEN
     else:
         upper = 500
-        column = "sales"
-        title = view + " — 0–500 units"
-        unit = "Sales (units)"
+        column, unit = "sales", "Sales (units)"
+        title = view + " — first 500 sales units"
         color = CYAN if view == "Original sales" else VIOLET
-    with st.spinner("Building the real distribution…"):
+    with st.spinner("Counting values for the actual histogram…"):
         try:
             rows = histogram_cached(url, snap["cleaned_count"], upper, 25, column)
             histogram_chart(rows, title, color, unit)
         except psycopg.Error:
-            st.warning("The distribution could not be loaded.")
-    st.caption("For the original-sales view, the stored cleaned sales column is used because the ETL loader preserves that column exactly from the original dataset.")
-    st.markdown("#### What cleaning changed")
-    comparisons = pd.DataFrame([
-        {"Measure": "Number of records", "Before": snap["original_count"], "After": snap["cleaned_count"]},
-        {"Measure": "Missing transactions", "Before": snap["missing_before"]["transactions"],
-         "After": snap["missing_after"]["transactions"]},
-        {"Measure": "Missing oil prices", "Before": snap["missing_before"]["oil_price"],
-         "After": snap["missing_after"]["oil_price"]},
-        {"Measure": "Missing holiday descriptions", "Before": snap["missing_before"]["holiday_description"],
-         "After": snap["missing_after"]["holiday_description"]},
-    ])
-    st.dataframe(comparisons, use_container_width=True, hide_index=True)
+            st.warning("The histogram query did not complete.")
+    st.caption("Raw sales uses the original physical table because its values were copied unchanged into the cleaned view.")
 
 
 elif section.startswith("06"):
