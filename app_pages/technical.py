@@ -358,7 +358,52 @@ elif section.startswith("02"):
 elif section.startswith("03"):
     section_head("03", "WHAT NEEDED ATTENTION?", "Data Quality",
                  "Compare missing-value counts and inspect recorded zero sales and extreme-value flags.")
-    a, b, c,     with tab1:
+    a, b, c, d = st.columns(4)
+    with a: card("Zero-sales rows", fmt(snap["zeros"]),
+                 f'{snap["zeros"] / snap["cleaned_count"] * 100:.1f}% of cleaned rows')
+    with b: card("Original transaction gaps", fmt(snap["transactions_missing_flag"]),
+                 "Store-day values repeated by family")
+    with c: card("Original oil-price gaps", fmt(snap["oil_missing_flag"]),
+                 "Missing values before filling")
+    with d: card("Extreme sales flagged", fmt(snap["extreme"]),
+                 "Investigated, not deleted")
+    quality_rows = [
+        {"Column": key, "Original missing": snap["missing_before"][key],
+         "Cleaned missing": snap["missing_after"][key]}
+        for key in ("transactions", "oil_price", "holiday_description")
+    ]
+    st.markdown("#### Missing values, before and after")
+    st.dataframe(pd.DataFrame(quality_rows), use_container_width=True, hide_index=True)
+    fig = go.Figure()
+    fig.add_trace(go.Bar(name="Original", x=[r["Column"] for r in quality_rows],
+                         y=[r["Original missing"] for r in quality_rows], marker_color=VIOLET))
+    fig.add_trace(go.Bar(name="Cleaned", x=[r["Column"] for r in quality_rows],
+                         y=[r["Cleaned missing"] for r in quality_rows], marker_color=GREEN))
+    fig.update_layout(barmode="group", height=350, paper_bgcolor="#0b0d14",
+                      plot_bgcolor="#0b0d14", font_color="#e5e7f1",
+                      yaxis_title="Missing sales-row values", margin=dict(t=28,b=40),
+                      yaxis_gridcolor="#252936", legend_orientation="h")
+    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+    note("Missing holiday descriptions are not errors in sales. In the cleaned dataset they are labeled 'No Event'. Missing transaction counts represent repeated family-level rows, not distinct store-days.")
+    with st.expander("Check duplicate store/date/family keys (optional, slow)"):
+        st.caption("This runs an exact uniqueness query across all cleaned rows.")
+        if st.button("Run duplicate-key check"):
+            with st.spinner("Checking all record keys…"):
+                try:
+                    duplicates = duplicate_key_count(url)
+                    st.success(f"{duplicates:,} duplicate keys found" if duplicates == 0
+                               else f"Found {duplicates:,} duplicate keys to investigate.")
+                except psycopg.Error:
+                    st.error("The key check did not finish.")
+
+
+elif section.startswith("04"):
+    section_head("04", "HOW WAS THE DATA PREPARED?", "Cleaning & Transformation",
+                 "The methods below come from the project's Part 3 cleaning notebook; quantities come from Neon.")
+    tab1, tab2, tab3, tab4 = st.tabs(
+        ["Transactions", "Oil prices", "Holidays", "Sales & time features"]
+    )
+    with tab1:
         st.markdown(
             '<div class="tx-intro">'
             '<div class="tx-kicker">01 · Missing data treatment</div>'
@@ -487,47 +532,6 @@ elif section.startswith("03"):
             "The animated process and share bar explain the completed cleaning; "
             "the website does not rerun or modify the stored dataset."
         )
-ataFrame(quality_rows), use_container_width=True, hide_index=True)
-    fig = go.Figure()
-    fig.add_trace(go.Bar(name="Original", x=[r["Column"] for r in quality_rows],
-                         y=[r["Original missing"] for r in quality_rows], marker_color=VIOLET))
-    fig.add_trace(go.Bar(name="Cleaned", x=[r["Column"] for r in quality_rows],
-                         y=[r["Cleaned missing"] for r in quality_rows], marker_color=GREEN))
-    fig.update_layout(barmode="group", height=350, paper_bgcolor="#0b0d14",
-                      plot_bgcolor="#0b0d14", font_color="#e5e7f1",
-                      yaxis_title="Missing sales-row values", margin=dict(t=28,b=40),
-                      yaxis_gridcolor="#252936", legend_orientation="h")
-    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
-    note("Missing holiday descriptions are not errors in sales. In the cleaned dataset they are labeled 'No Event'. Missing transaction counts represent repeated family-level rows, not distinct store-days.")
-    with st.expander("Check duplicate store/date/family keys (optional, slow)"):
-        st.caption("This runs an exact uniqueness query across all cleaned rows.")
-        if st.button("Run duplicate-key check"):
-            with st.spinner("Checking all record keys…"):
-                try:
-                    duplicates = duplicate_key_count(url)
-                    st.success(f"{duplicates:,} duplicate keys found" if duplicates == 0
-                               else f"Found {duplicates:,} duplicate keys to investigate.")
-                except psycopg.Error:
-                    st.error("The key check did not finish.")
-
-
-elif section.startswith("04"):
-    section_head("04", "HOW WAS THE DATA PREPARED?", "Cleaning & Transformation",
-                 "The methods below come from the project's Part 3 cleaning notebook; quantities come from Neon.")
-    tab1, tab2, tab3, tab4 = st.tabs(
-        ["Transactions", "Oil prices", "Holidays", "Sales & time features"]
-    )
-    with tab1:
-        st.markdown("#### Filling missing store-day transactions")
-        st.write("When a store-day had zero total sales, missing transactions were set to zero. For positive-sales store-days, transactions were estimated using the median transactions-to-sales ratio for the same store and weekday, with a store-wide fallback.")
-        st.write("Estimates were rounded to whole transactions and kept distinct from observed values.")
-        try:
-            methods = fill_cached(url)
-            st.dataframe(pd.DataFrame(methods, columns=["Method", "Sales rows"]),
-                         use_container_width=True, hide_index=True)
-            st.caption("Counts are sales-family rows, not unique store-days.")
-        except psycopg.Error:
-            st.info("The transaction filling breakdown is temporarily unavailable.")
     with tab2:
         st.markdown("#### Missing daily WTI oil prices")
         st.write("The cleaning notebook created an original-missingness flag, built a complete date calendar, and forward-filled oil prices with a maximum gap of seven days.")
