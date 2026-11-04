@@ -97,6 +97,33 @@ hr {border-color:#252733;}
 .step-title {color:#f4f4fb;font-weight:700;margin-top:10px;font-size:1.1rem;}
 .step-body {color:#a4a8b8;font-size:.83rem;line-height:1.5;margin-top:6px;}
 .step-badge {color:#34d399;font:.72rem monospace;margin-top:12px;}
+/* Animated, readable transaction cleaning walkthrough. */
+.tx-intro {background:linear-gradient(115deg,#12212a,#111327 80%);border:1px solid #2b4555;border-radius:17px;padding:20px 23px;margin:16px 0 20px;}
+.tx-kicker {color:#22d3ee;font:700 .77rem ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;}
+.tx-heading {font-size:clamp(1.25rem,2.3vw,1.85rem);font-weight:750;color:#f4f7ff;margin:7px 0 6px;}
+.tx-subtitle {font-size:.96rem;color:#b9c5d4;line-height:1.7;max-width:850px;}
+.tx-flow {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0 23px;}
+.tx-step {position:relative;padding:17px 16px;background:#0e121d;border:1px solid #2b3346;border-radius:14px;animation:tx-rise .65s both;min-width:0;}
+.tx-step:nth-child(2){animation-delay:.12s}.tx-step:nth-child(3){animation-delay:.24s}.tx-step:nth-child(4){animation-delay:.36s}
+.tx-step:not(:last-child)::after{content:'›';position:absolute;right:-12px;top:39%;z-index:2;color:#22d3ee;background:#0b101b;border:1px solid #2b3346;border-radius:50%;font-size:22px;width:23px;height:23px;line-height:19px;text-align:center;animation:tx-arrow 2s infinite;}
+.tx-step-id {color:#22d3ee;font:750 .74rem ui-monospace,monospace;letter-spacing:.08em}
+.tx-step-title {font-size:1rem;font-weight:700;color:#f4f7ff;margin-top:9px;line-height:1.35}
+.tx-step-detail {font-size:.84rem;color:#aeb9cc;line-height:1.55;margin-top:7px;}
+.tx-pill {display:inline-block;background:#12362f;border:1px solid #285c4b;color:#7ee7be;font-size:.74rem;padding:3px 9px;border-radius:9px;margin-top:10px;}
+.tx-track {display:flex;height:13px;border-radius:999px;background:#222938;overflow:hidden;margin:13px 0 10px;animation:tx-fill 1.25s ease-out both;transform-origin:left;}
+.tx-segment {height:100%;min-width:0;}
+.tx-legend {display:flex;gap:14px 22px;flex-wrap:wrap;color:#c3cada;font-size:.84rem;margin:11px 0 17px}
+.tx-dot {display:inline-block;width:10px;height:10px;margin-right:7px;border-radius:50%;}
+.tx-case {background:#0e151e;border:1px solid #29394a;border-radius:14px;padding:17px 18px;min-height:135px;animation:tx-rise .6s both;}
+.tx-case h4{margin:0 0 6px;color:#ecf2fb;font-size:1.05rem}
+.tx-case p{margin:0;color:#b7c2d1;font-size:.9rem;line-height:1.65}
+.tx-small {color:#9daec4;font-size:.81rem;line-height:1.5;margin:7px 0 20px;}
+@keyframes tx-rise {from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+@keyframes tx-fill {from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes tx-arrow {0%,100%{opacity:.55}50%{opacity:1}}
+@media(max-width:1060px){.tx-flow{grid-template-columns:repeat(2,minmax(0,1fr));}.tx-step::after{display:none}}
+@media(max-width:580px){.tx-flow{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.tx-step,.tx-track,.tx-case,.tx-step::after{animation:none!important;transform:none!important}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -331,22 +358,136 @@ elif section.startswith("02"):
 elif section.startswith("03"):
     section_head("03", "WHAT NEEDED ATTENTION?", "Data Quality",
                  "Compare missing-value counts and inspect recorded zero sales and extreme-value flags.")
-    a, b, c, d = st.columns(4)
-    with a: card("Zero-sales rows", fmt(snap["zeros"]),
-                 f'{snap["zeros"] / snap["cleaned_count"] * 100:.1f}% of cleaned rows')
-    with b: card("Original transaction gaps", fmt(snap["transactions_missing_flag"]),
-                 "Store-day values repeated by family")
-    with c: card("Original oil-price gaps", fmt(snap["oil_missing_flag"]),
-                 "Missing values before filling")
-    with d: card("Extreme sales flagged", fmt(snap["extreme"]),
-                 "Investigated, not deleted")
-    quality_rows = [
-        {"Column": key, "Original missing": snap["missing_before"][key],
-         "Cleaned missing": snap["missing_after"][key]}
-        for key in ("transactions", "oil_price", "holiday_description")
-    ]
-    st.markdown("#### Missing values, before and after")
-    st.dataframe(pd.DataFrame(quality_rows), use_container_width=True, hide_index=True)
+    a, b, c,     with tab1:
+        st.markdown(
+            '<div class="tx-intro">'
+            '<div class="tx-kicker">01 · Missing data treatment</div>'
+            '<div class="tx-heading">How missing transactions were handled</div>'
+            '<div class="tx-subtitle">Transactions count customer receipts for '
+            '<strong>one store on one day</strong>. Because the merged dataset has '
+            'one row per product family, that store-day count is repeated across '
+            'the family rows. We used two different filling rules rather than '
+            'assuming that every missing value meant zero.</div></div>',
+            unsafe_allow_html=True,
+        )
+
+        st.markdown("#### The process at a glance")
+        st.markdown(
+            '<div class="tx-flow">'
+            '<div class="tx-step"><div class="tx-step-id">STEP 01</div>'
+            '<div class="tx-step-title">Read & merge</div>'
+            '<div class="tx-step-detail">Match transactions.csv using '
+            'date + store number.</div><span class="tx-pill">Source records</span></div>'
+            '<div class="tx-step"><div class="tx-step-id">STEP 02</div>'
+            '<div class="tx-step-title">Flag missing</div>'
+            '<div class="tx-step-detail">Remember which store-days had no '
+            'recorded transaction count.</div><span class="tx-pill">Preserve evidence</span></div>'
+            '<div class="tx-step"><div class="tx-step-id">STEP 03</div>'
+            '<div class="tx-step-title">Choose a rule</div>'
+            '<div class="tx-step-detail">Zero total store sales → fill 0. '
+            'Positive store sales → estimate.</div><span class="tx-pill">Two paths</span></div>'
+            '<div class="tx-step"><div class="tx-step-id">STEP 04</div>'
+            '<div class="tx-step-title">Validate & label</div>'
+            '<div class="tx-step-detail">Use whole numbers, keep the same count '
+            'for all families, and store how it was filled.</div>'
+            '<span class="tx-pill">Pydantic + pandas</span></div></div>',
+            unsafe_allow_html=True,
+        )
+
+        st.markdown("#### Results from the cleaned dataset")
+        try:
+            methods = fill_cached(url)
+            method_counts = {str(name): int(count) for name, count in methods}
+            known = method_counts.get("observed", 0)
+            filled_zero = method_counts.get("zero_sales_store_day", 0)
+            estimated = method_counts.get("ratio_estimate", 0)
+            total_classified = sum(method_counts.values())
+            display_total = total_classified or snap["cleaned_count"]
+            if total_classified != snap["cleaned_count"]:
+                st.warning("The method totals differ from the cleaned row count; investigate before interpreting the breakdown.")
+            cards = st.columns(3, gap="medium")
+            with cards[0]:
+                card("Observed — unchanged", f"{known:,}", "Matched original transaction records")
+            with cards[1]:
+                card("Filled with zero", f"{filled_zero:,}", "Store-days with zero total sales")
+            with cards[2]:
+                card("Estimated", f"{estimated:,}", "Positive-sales store-days with missing counts")
+
+            share_observed = 100 * known / display_total
+            share_zero = 100 * filled_zero / display_total
+            share_est = 100 * estimated / display_total
+            st.markdown(
+                '<div class="tx-small">Share of all cleaned <strong>sales-family rows</strong> '
+                '(not unique store-days)</div>'
+                f'<div class="tx-track" role="img" aria-label="Observed {share_observed:.2f} percent, '
+                f'filled with zero {share_zero:.2f} percent, estimated {share_est:.2f} percent">'
+                f'<span class="tx-segment" style="width:{share_observed:.5f}%;background:#22d3ee"></span>'
+                f'<span class="tx-segment" style="width:{share_zero:.5f}%;background:#a78bfa"></span>'
+                f'<span class="tx-segment" style="width:{share_est:.5f}%;background:#fbbf24"></span>'
+                '</div><div class="tx-legend">'
+                f'<span><i class="tx-dot" style="background:#22d3ee"></i>Observed {share_observed:.2f}%</span>'
+                f'<span><i class="tx-dot" style="background:#a78bfa"></i>Zero filled {share_zero:.2f}%</span>'
+                f'<span><i class="tx-dot" style="background:#fbbf24"></i>Estimated {share_est:.2f}%</span>'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+            with st.expander("See original method names and exact counts"):
+                shown = [
+                    {"Meaning": "Observed source value", "Stored method": "observed", "Sales-family rows": known},
+                    {"Meaning": "Filled 0 on zero-sales store-day", "Stored method": "zero_sales_store_day", "Sales-family rows": filled_zero},
+                    {"Meaning": "Estimated using comparable store days", "Stored method": "ratio_estimate", "Sales-family rows": estimated},
+                ]
+                st.dataframe(pd.DataFrame(shown), use_container_width=True, hide_index=True)
+        except psycopg.Error:
+            st.info("The live transaction filling breakdown is temporarily unavailable.")
+
+        st.markdown("#### Why we used two different methods")
+        left, right = st.columns(2, gap="medium")
+        with left:
+            st.markdown(
+                '<div class="tx-case"><h4>🟣 Case A · No store sales</h4>'
+                '<p>If the total sales of <strong>every family</strong> in the store '
+                'were zero that day, the missing transaction count was filled with '
+                '<strong>0</strong>. This rule was applied only to such store-days.</p></div>',
+                unsafe_allow_html=True,
+            )
+        with right:
+            st.markdown(
+                '<div class="tx-case"><h4>🟡 Case B · Store made sales</h4>'
+                '<p>If total store sales were positive, a missing transaction count '
+                'was <strong>estimated</strong> using the typical '
+                '<em>transactions ÷ sales</em> ratio for that store and weekday. '
+                'The whole-store median was the fallback.</p></div>',
+                unsafe_allow_html=True,
+            )
+
+        st.markdown("#### Six steps explained")
+        st.markdown(
+            "1. **Identify missing records.** After merging by `date` and `store_nbr`, "
+            "mark each originally missing value with `transactions_missing = 1`.\n"
+            "2. **Work at store-day level.** Add the sales of all product families "
+            "for each store and date. Do not multiply or sum transaction counts across families.\n"
+            "3. **Fill genuine zero-sales days.** Where a missing count belongs to "
+            "a store-day with total sales of zero, enter 0 and label it `zero_sales_store_day`.\n"
+            "4. **Estimate positive-sales days.** Calculate the median "
+            "`transactions / total_store_sales` ratio from observed store-days "
+            "for the same store and weekday; use the store-wide median if needed.\n"
+            "5. **Round and merge back.** Multiply the ratio by that day's total store "
+            "sales, round to a whole number (at least 1 for positive-sales days), "
+            "and copy the result to each product-family row of that store-day.\n"
+            "6. **Verify and document.** Keep original observed values intact, "
+            "check that all families on a store-day agree, confirm there are no "
+            "missing counts, and validate using pandas and Pydantic."
+        )
+        st.info(
+            "Important: Estimated transactions are model-based estimates, "
+            "not actual receipt counts. The method column keeps this distinction visible."
+        )
+        st.caption(
+            "The animated process and share bar explain the completed cleaning; "
+            "the website does not rerun or modify the stored dataset."
+        )
+ataFrame(quality_rows), use_container_width=True, hide_index=True)
     fig = go.Figure()
     fig.add_trace(go.Bar(name="Original", x=[r["Column"] for r in quality_rows],
                          y=[r["Original missing"] for r in quality_rows], marker_color=VIOLET))
