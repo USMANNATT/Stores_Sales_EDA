@@ -2,11 +2,27 @@
 
 import streamlit as st
 
+# Compact spacing for this homepage only.
+st.markdown(
+    """
+    <style>
+      div[data-testid="stMainBlockContainer"] {
+        padding-top: 1.25rem !important;
+        padding-bottom: 1.5rem !important;
+      }
+      div[data-testid="stMainBlockContainer"] > div[data-testid="stVerticalBlock"] {
+        gap: 0.7rem !important;
+      }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 st.title("Retail Sales Analytics")
 st.write("Corporación Favorita sales analytics")
 st.caption("54 stores  •  33 product families  •  Historical sales, 2013–2017")
 
-st.divider()
+st.markdown('<hr style="margin:0.4rem 0 0.6rem;border:0;border-top:1px solid #424650;">', unsafe_allow_html=True)
 st.subheader("Choose a dashboard")
 st.write("Select where you want to go. Both dashboards will be developed in the next phase.")
 
