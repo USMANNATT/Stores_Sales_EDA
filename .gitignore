@@ -15,3 +15,7 @@ datasets/
 __pycache__/
 .venv/
 .env
+.env.*
+!.env.example
+node_modules/
+.neon
