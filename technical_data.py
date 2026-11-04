@@ -182,6 +182,38 @@ def get_fill_methods(database_url):
             return [(method or "Unknown", int(n)) for method, n in cur.fetchall()]
 
 
+
+def get_comparison_samples(database_url):
+    """Same IDs shown before and after, prioritizing rows changed by filling.
+
+    Select a handful of source records first, then join via indexed IDs.
+    This avoids a huge joined view or exposing any confidential credentials.
+    """
+    with _connect(database_url) as conn:
+        with conn.cursor() as cur:
+            cur.execute("""
+                WITH selected AS (
+                    SELECT id, date, store_nbr, family::text AS family,
+                           sales, transactions, oil_price
+                    FROM retail_phase1.before_data
+                    WHERE transactions IS NULL OR oil_price IS NULL
+                    ORDER BY id
+                    LIMIT 8
+                )
+                SELECT b.id, b.date, b.store_nbr, b.family, b.sales,
+                       b.transactions AS before_transactions,
+                       c.transactions AS after_transactions,
+                       b.oil_price AS before_oil_price,
+                       c.oil_price AS after_oil_price,
+                       c.transactions_fill_method::text AS fill_method
+                FROM selected b
+                JOIN retail_phase1.cleaned_data c ON b.id = c.id
+                ORDER BY b.id
+            """)
+            columns = [item.name for item in cur.description]
+            return columns, cur.fetchall()
+
+
 def get_sample(database_url):
     with _connect(database_url) as conn:
         with conn.cursor() as cur:
