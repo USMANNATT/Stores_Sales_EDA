@@ -28,9 +28,42 @@ GREEN = "#34d399"
 
 st.markdown("""
 <style>
+/* Keep the fixed app header and action toolbar dark, not bright white. */
+[data-testid="stHeader"],
+header[data-testid="stHeader"],
+[data-testid="stToolbar"],
+[data-testid="stDecoration"] {
+  background-color: #05060a !important;
+  color: #f2f2f7 !important;
+  box-shadow: none !important;
+}
+[data-testid="stHeader"] button,
+[data-testid="stToolbar"] button,
+[data-testid="stHeader"] svg,
+[data-testid="stToolbar"] svg {
+  color: #f2f2f7 !important;
+}
+/* Respect native dark-mode tables and keep navigation visibly legible. */
 div[data-testid="stAppViewContainer"] {background: #05060a; color: #f2f2f7;}
 div[data-testid="stMainBlockContainer"] {max-width: 1360px; padding-top: 1.2rem; padding-bottom: 4rem;}
-section[data-testid="stSidebar"] {background: #0a0b11;}
+section[data-testid="stSidebar"] {
+  background: #090b12 !important;
+  border-right: 1px solid #232a38;
+}
+section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
+section[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p,
+section[data-testid="stSidebar"] [role="radiogroup"] label,
+section[data-testid="stSidebar"] [role="radiogroup"] label p {
+  color: #e3e8f2 !important;
+  opacity: 1 !important;
+}
+section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
+  color: #a2a9b8 !important;
+}
+section[data-testid="stSidebar"] [role="radiogroup"] label:hover {
+  background-color: #151b28;
+  border-radius: 7px;
+}
 div[data-testid="stMetric"] {background:#0b0d14; border:1px solid #242732; padding:16px; border-radius:16px;}
 div[data-testid="stMetric"] label {color:#9b9caf;}
 h1, h2, h3 {letter-spacing:-.025em;}
