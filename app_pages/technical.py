@@ -847,33 +847,115 @@ elif section.startswith("06"):
 
 
 else:
-    section_head("07", "WHAT COMES NEXT?", "Machine Learning Readiness",
-                 "Inspect available engineered features without claiming a forecasting model has already been trained.")
+    section_head("07", "READY FOR THE NEXT PHASE?", "ML Readiness",
+                 "What the ETL + EDA project has prepared and what still needs to happen before forecasting.")
+
     features = [v for v in snap["schema"] if v[0] == "sales_after_cleaning"]
-    data = pd.DataFrame(features, columns=["Dataset", "Feature", "SQL type"])[["Feature", "SQL type"]]
-    a, b, c = st.columns(3)
-    with a: card("Cleaned rows", fmt(snap["cleaned_count"]), "SQL-accessible")
-    with b: card("Available features", len(features), "Columns in the cleaned view")
-    with c: card("Sales unit values", "Preserved", "Original target not modified")
-    st.markdown("#### Feature dictionary")
-    st.dataframe(data, use_container_width=True, hide_index=True)
-    st.download_button(
-        "⬇ Download feature dictionary (CSV)",
-        data=data.to_csv(index=False),
-        file_name="cleaned_feature_dictionary.csv",
-        mime="text/csv",
-        use_container_width=False,
+    available = {name for _, name, _ in features}
+    dictionary = pd.DataFrame(features, columns=["Dataset", "Feature", "SQL type"])[["Feature", "SQL type"]]
+    a, b, c = st.columns(3, gap="medium")
+    with a:
+        card("Prepared records", f'{snap["cleaned_count"]:,}', "Queryable in Neon")
+    with b:
+        card("Available columns", f"{len(features)}", "Includes useful quality indicators")
+    with c:
+        card("Model training", "Next phase", "No accuracy or forecast claimed")
+
+    st.markdown(
+        '<div class="comparison-tip"><strong>Important distinction:</strong> The '
+        'current Neon dataset is cleaned and validated for EDA. '
+        'The separate feature-engineering notebook explores additional lag '
+        'and rolling-window inputs, but we are not claiming that a production '
+        'forecasting model has already been trained.</div>',
+        unsafe_allow_html=True,
     )
-    st.markdown("#### Next steps before ML training")
-    for msg in [
-        "Use time-based train, validation and test splits, not random shuffling.",
-        "Keep the raw sales target separate from transformed inputs and imputation flags.",
-        "Check for future-data leakage in rolling, lag and holiday-derived features.",
-        "Compare a simple baseline against more complex models only after validation.",
-        "Export the complete cleaned dataset to Parquet from the ETL/database workflow; the dashboard does not fabricate or duplicate a 3-million-row download.",
-    ]:
-        st.markdown(f'<div class="panel">✓ {escape(msg)}</div>', unsafe_allow_html=True)
-    note("EDA and data cleaning are complete project stages; model training and verified forecasting accuracy are not presented as accomplished.")
+
+    tab_features, tab_checks, tab_next = st.tabs(
+        ["🧩 Available fields", "✓ Readiness checks", "→ Forecasting roadmap"]
+    )
+
+    with tab_features:
+        st.markdown("#### Feature groups in the cleaned dataset")
+        feature_groups = [
+            ("Record keys", ["id", "date"]),
+            ("Store & product", ["store_nbr", "family", "city", "state", "type", "cluster"]),
+            ("Sales & promotion", ["sales", "sales_log1p", "onpromotion", "sales_extreme_flag"]),
+            ("Transactions & oil", ["transactions", "transactions_missing",
+                                    "transactions_fill_method", "oil_price", "oil_price_missing"]),
+            ("Calendar", ["year", "month", "day", "day_of_week", "day_name",
+                          "week_of_year", "quarter", "is_weekend", "is_payday"]),
+            ("Holidays & events", ["is_holiday", "is_national_holiday", "is_regional_holiday",
+                                  "is_local_holiday", "is_event", "is_work_day",
+                                  "is_earthquake_period"]),
+        ]
+        for group, names in feature_groups:
+            found = [item for item in names if item in available]
+            if found:
+                with st.expander(f"{group} · {len(found)} fields", expanded=group == "Sales & promotion"):
+                    st.write(", ".join(found))
+        st.markdown("#### Complete field dictionary")
+        st.dataframe(dictionary, use_container_width=True, hide_index=True, height=325)
+        st.download_button(
+            "⬇ Download column dictionary (CSV)",
+            data=dictionary.to_csv(index=False),
+            file_name="prepared_sales_feature_dictionary.csv",
+            mime="text/csv",
+        )
+        st.caption("This is a real export of column names and SQL types, not a fabricated sales-data download.")
+
+    with tab_checks:
+        st.markdown("#### Verified preparation checks")
+        completed = [
+            ("All sales records retained",
+             snap["original_count"] == snap["cleaned_count"],
+             "The before and after datasets have matching row counts."),
+            ("Original sales target preserved",
+             "sales" in available and "sales_log1p" in available,
+             "Raw sales values were not capped or overwritten; log1p is a separate column."),
+            ("Transaction values available",
+             snap["missing_after"]["transactions"] == 0,
+             "Missing transactions were filled according to documented store-day rules."),
+            ("Oil prices available",
+             snap["missing_after"]["oil_price"] == 0,
+             "Daily WTI prices were filled according to the cleaned-data notebook."),
+            ("Missingness flags retained",
+             {"transactions_missing", "oil_price_missing"}.issubset(available),
+             "The system preserves which values were imputed."),
+        ]
+        for name, passed, description in completed:
+            symbol = "✓" if passed else "!"
+            status = "Verified" if passed else "Needs checking"
+            st.markdown(
+                f'<div class="ml-item"><b>{symbol} {escape(name)}</b>'
+                f' · <span>{status}</span><br><span>{escape(description)}</span></div>',
+                unsafe_allow_html=True,
+            )
+        st.caption("The checks reflect stored columns and database counts. They do not represent an ML validation score.")
+
+    with tab_next:
+        st.markdown("#### Steps before a forecasting model")
+        future = [
+            ("01", "Time-aware validation",
+             "Split by chronological date; never randomly mix future sales into training."),
+            ("02", "Leakage-safe lag features",
+             "Review the lag, rolling and holiday features in notebook 05, keeping future information out."),
+            ("03", "Encode the predictors",
+             "Represent store, family and other categories consistently; preserve target/feature separation."),
+            ("04", "Train a baseline",
+             "Start with a seasonal baseline, then compare other models on the same validation period."),
+            ("05", "Measure honest accuracy",
+             "Report the error on future held-out dates, not just on training rows."),
+        ]
+        for number, name, detail in future:
+            st.markdown(
+                f'<div class="ml-item"><b>{number} · {escape(name)}</b>'
+                f'<br><span>{escape(detail)}</span></div>',
+                unsafe_allow_html=True,
+            )
+        st.markdown("[Open feature-engineering notebook]"
+                    "(https://github.com/USMANNATT/Stores_Sales_EDA/blob/"
+                    "codex/phase1-deployment/notebooks/05_feature_engineering.ipynb)")
+        st.info("Machine learning is future work. The current site is an ETL + EDA analytical dashboard.")
 
 st.markdown("---")
 st.caption("Retail Sales Analytics · Technical workspace · Original and cleaned SQL views from Neon · Read-only dashboard")
