@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 
 from technical_data import (
     duplicate_key_count, get_fill_methods, get_histogram,
-    get_sample, get_snapshot, get_statistics,
+    get_sample, get_snapshot, get_statistics, get_comparison_samples,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -124,6 +124,44 @@ hr {border-color:#252733;}
 @media(max-width:1060px){.tx-flow{grid-template-columns:repeat(2,minmax(0,1fr));}.tx-step::after{display:none}}
 @media(max-width:580px){.tx-flow{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.tx-step,.tx-track,.tx-case,.tx-step::after{animation:none!important;transform:none!important}}
+
+/* Compact presenter-style sidebar */
+section[data-testid="stSidebar"] { min-width:250px; }
+section[data-testid="stSidebar"] > div {padding-top:1.25rem;}
+.side-brand {background:linear-gradient(128deg,#11212c,#10131e);border:1px solid #293d4a;border-radius:17px;padding:17px 15px;margin-bottom:14px;}
+.side-brand-top {font-size:1.07rem;font-weight:780;color:#f4f7fa;line-height:1.45;letter-spacing:-.02em;}
+.side-brand-top span {color:#22d3ee;}
+.side-brand-sub {color:#9dafc3;font-size:.8rem;margin-top:6px;line-height:1.5;}
+.side-progress {border:1px solid #293343;border-radius:12px;background:#101621;padding:12px;margin-top:12px;font-size:.8rem;color:#b5c2d3;}
+.side-progress b {color:#34d399;font-size:.9rem;}
+.side-label {font:700 .7rem ui-monospace,monospace;letter-spacing:.16em;color:#8094a9;margin:14px 0 8px;}
+section[data-testid="stSidebar"] [role="radiogroup"] {gap:5px;}
+section[data-testid="stSidebar"] [role="radiogroup"] label {border-radius:11px;padding:8px 10px;transition:background .2s,border .2s;border:1px solid transparent;}
+section[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {background:linear-gradient(100deg,#08313b,#12202c);border-color:#2c6572;}
+section[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) p {color:#e9fdff !important;font-weight:700;}
+/* Side by side comparison and incremental pipeline timeline */
+.comparison-tip {padding:11px 14px;border-left:3px solid #22d3ee;border-radius:0 10px 10px 0;background:#0e1924;color:#bcd0df;margin:8px 0 20px;line-height:1.6;}
+.pipe-track {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:19px 0 22px;position:relative;overflow:visible;}
+.pipe-track::before {content:"";position:absolute;left:6%;right:6%;top:55%;height:2px;background:#293546;z-index:0;}
+.pipe-card {position:relative;z-index:1;min-height:164px;padding:16px 12px;background:#0c1019;border:1px solid #293545;border-radius:16px;min-width:0;transition:border-color .25s,transform .25s;animation:tx-rise .5s both;}
+.pipe-card.active {border-color:#22d3ee;box-shadow:0 0 0 1px #22d3ee36,0 10px 38px #22d3ee12;transform:translateY(-3px);background:#10202a;}
+.pipe-card.done {border-color:#285e53;background:#0d171b;}
+.pipe-card.locked {opacity:.53;border-style:dashed;background:#0b0e14;}
+.pipe-ico {font-size:1.4rem;margin:0 0 11px;}
+.pipe-name {font-weight:760;color:#f2f5fb;line-height:1.25;overflow-wrap:anywhere;}
+.pipe-num {color:#22d3ee;font:700 .72rem ui-monospace,monospace;margin:6px 0;}
+.pipe-amount {color:#34d399;font:700 .86rem ui-monospace,monospace;margin-top:12px;overflow-wrap:anywhere;}
+.pipe-detail {color:#acb8ca;font-size:.77rem;margin-top:5px;line-height:1.45;}
+.presentation-card {background:linear-gradient(120deg,#0e1e27,#121322);border:1px solid #2a4557;padding:23px 25px;border-radius:17px;animation:tx-rise .4s ease both;}
+.presentation-heading {font-size:1.45rem;font-weight:750;color:#f3fbff;margin:8px 0 10px;}
+.presentation-text {font-size:1rem;line-height:1.75;color:#c9d2e0;max-width:930px;}
+.presentation-tag {color:#34d399;font:.8rem ui-monospace,monospace;margin-top:14px;}
+.ml-item {border:1px solid #293344;border-radius:14px;padding:17px;margin:8px 0;background:#10141e;line-height:1.6;}
+.ml-item b {color:#f2f5f9}.ml-item span {color:#acb8cc;}
+@media(max-width:1170px){.pipe-track{grid-template-columns:repeat(3,minmax(0,1fr))}.pipe-track::before{display:none}}
+@media(max-width:660px){.pipe-track{grid-template-columns:repeat(2,minmax(0,1fr))}.pipe-card{min-height:130px}.presentation-card{padding:17px 14px}}
+@media(prefers-reduced-motion:reduce){.pipe-card,.presentation-card{animation:none!important;transform:none!important}}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -176,6 +214,10 @@ def fill_cached(database_url):
 def sample_cached(database_url):
     return get_sample(database_url)
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def comparison_cached(database_url):
+    return get_comparison_samples(database_url)
+
 
 def histogram_chart(rows, title, marker=CYAN, unit="Sales (units)"):
     x = [r["range"] for r in rows]
@@ -209,25 +251,33 @@ def histogram_chart(rows, title, marker=CYAN, unit="Sales (units)"):
 
 def side_nav():
     with st.sidebar:
-        st.markdown("### 📊 Ecuador · Sales")
-        st.caption("Technical Data Intelligence")
-        if st.button("← Back to Home", use_container_width=True):
+        st.markdown(
+            '<div class="side-brand"><div class="side-brand-top">📊 Ecuador <span>· Sales</span></div>'
+            '<div class="side-brand-sub">TECHNICAL WORKSPACE<br>ETL · Exploratory Data Analysis</div></div>',
+            unsafe_allow_html=True,
+        )
+        if st.button("← Back to Home", use_container_width=True, key="technical_home"):
             st.switch_page("app_pages/home.py")
-        st.divider()
+        st.markdown('<div class="side-label">EXPLORE THE PROJECT</div>', unsafe_allow_html=True)
         selected = st.radio(
             "Sections", [
-                "01  Overview",
+                "01  Dataset Overview",
                 "02  Statistics",
                 "03  Data Quality",
                 "04  Cleaning & Transformation",
                 "05  Before vs After",
-                "06  Pipeline",
+                "06  Interactive Pipeline",
                 "07  ML Readiness",
             ],
             label_visibility="collapsed",
+            key="technical_section",
         )
-        st.divider()
-        st.caption("Live Neon PostgreSQL data · cached for up to one hour")
+        st.markdown(
+            '<div class="side-progress"><b>● Dataset connected</b><br>'
+            'Two versions · Original + Cleaned<br>'
+            '<small>Statistics cached for up to 1 hour</small></div>',
+            unsafe_allow_html=True,
+        )
     return selected
 
 
