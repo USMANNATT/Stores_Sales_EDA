@@ -756,3 +756,5 @@ Design: Instrument Serif (headings), Geist (text) and Geist Mono (numbers) on a 
 ## Website update — two dashboards (2026-11-05)
 
 The Streamlit site now has a first page that summarises the project with a GSAP animation of the six steps, a **technical dashboard** and a **store manager dashboard** (my store, product calendar, insights and actions). The manager pages follow the team's prototype but use real data for all 54 stores instead of dummy numbers; suggested orders exclude stock on hand because the data has no stock counts. The live site runs from `MuhammadTahirHussain-Official/PAI-Sales-DataAnalysis` at https://pai-sales-eda.streamlit.app/. To rebuild the data, run `python app/prepare_data.py` after notebooks 01, 03 and 05.
+
+The site now opens on an animated welcome page with two ways in. Technical users start at the project summary and follow numbered steps; the final clean data can be downloaded from the summary and the merging and cleaning pages (files hosted in the public website repository).
