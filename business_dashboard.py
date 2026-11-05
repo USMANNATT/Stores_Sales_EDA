@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 import pandas as pd
-import streamlit.components.v1 as components
+import streamlit as st
 
 ROOT = Path(__file__).resolve().parent
 
@@ -42,4 +42,7 @@ def render_business_dashboard(data, store):
     if "__COMPRESSED_PAYLOAD__" not in template or "__JAVASCRIPT__" not in template:
         raise ValueError("Business Dashboard template is missing its payload placeholders.")
     markup = template.replace("__COMPRESSED_PAYLOAD__", encoded).replace("__JAVASCRIPT__", script)
-    components.html(markup, height=2300, scrolling=True)
+    # Keep Codex's full standalone HTML document, but size the frame to
+    # its content. The main browser page scrolls normally; no 2,300px
+    # inner scroll panel or nested scrollbar.
+    st.iframe(markup, width="stretch", height="content")
