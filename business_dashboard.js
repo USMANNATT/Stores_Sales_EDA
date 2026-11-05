@@ -34,6 +34,30 @@ function bars(el, rows) {
  const max=Math.max(0,...rows.map(r=>r.value??0));
  el.innerHTML=rows.map((r,i)=>`<div class="hr ${i<3?'t3':''} ${r.change!=null&&r.change<0?'neg':''}" ${r.family ? `data-family="${esc(r.family)}"` : ''}><span>${esc(r.name)}</span><div class="ht"><i style="width:${max&&r.value!=null?Math.max(0,r.value/max*100):0}%"></i></div><span class="hv">${esc(r.display??fmt(r.value))}</span><span class="dl">${esc(r.change==null?'':pct(r.change))}</span></div>`).join('');
 }
+/* Actual quartiles from the selected month's cleaned sales records.
+   Uses a log axis because a few high sales values heavily skew this dataset. */
+function boxplot(el, groups) {
+ const data=groups.map(g=>({...g,values:g.values.filter(x=>Number.isFinite(x)&&x>=0).sort((a,b)=>a-b)}));
+ const quant=(a,p)=>{if(!a.length)return null;const z=(a.length-1)*p,lo=Math.floor(z),hi=Math.ceil(z);return a[lo]+(a[hi]-a[lo])*(z-lo);};
+ const series=data.map(g=>({...g,q:[.05,.25,.5,.75,.95].map(p=>quant(g.values,p))}));
+ const top=Math.max(1,...series.map(g=>g.q[4]??0)),W=700,H=190,left=135,right=25;
+ const x=v=>left+Math.log1p(Math.max(0,v??0))/Math.log1p(top)*(W-left-right);
+ const guides=[0,.25,.5,.75,1].map(t=>`<line x1="${left+(W-left-right)*t}" x2="${left+(W-left-right)*t}" y1="20" y2="150" stroke="#29313b" stroke-dasharray="3 5"/>`).join('');
+ const items=series.map((g,i)=>{
+  const y=56+i*70,q=g.q;
+  if(q[2]===null)return `<text x="12" y="${y}">${esc(g.label)} · no observations</text>`;
+  const [a,b,c,d,e]=q;
+  return `<g class="fade"><text x="10" y="${y-17}">${esc(g.label)} (${fmt(g.values.length)} days)</text>
+  <line x1="${x(a)}" x2="${x(e)}" y1="${y}" y2="${y}" stroke="${g.color}" stroke-width="3"/>
+  <line x1="${x(a)}" x2="${x(a)}" y1="${y-8}" y2="${y+8}" stroke="${g.color}" stroke-width="2"/>
+  <line x1="${x(e)}" x2="${x(e)}" y1="${y-8}" y2="${y+8}" stroke="${g.color}" stroke-width="2"/>
+  <rect x="${x(b)}" y="${y-14}" width="${Math.max(2,x(d)-x(b))}" height="28" rx="5" fill="${g.color}" fill-opacity=".32" stroke="${g.color}"/>
+  <line x1="${x(c)}" x2="${x(c)}" y1="${y-14}" y2="${y+14}" stroke="#fff" stroke-width="3"/>
+  <title>Median: ${fmt(c)} units; middle half ${fmt(b)}–${fmt(d)}; 5th–95th: ${fmt(a)}–${fmt(e)}</title></g>`;
+ }).join('');
+ el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Real sales quartile boxplots on a log scale">
+ ${guides}${items}<text x="${left}" y="182">Horizontal scale: log(1 + sales units) · whiskers: 5th–95th percentiles</text></svg>`;
+}
 function line(el, series, color='#22d3ee') {
  if(!series.length){el.innerHTML='<p class="l">No recorded data for this selection.</p>';return;}
  const width=700,height=230,left=50,right=12,top=20,bottom=30,max=Math.max(1,...series.map(x=>x.value||0));
@@ -93,8 +117,11 @@ function renderInsights(){
  const quant=p=>sorted.length?sorted[Math.floor((sorted.length-1)*p)]:null,q1=quant(.25),q3=quant(.75),low=q1-1.5*(q3-q1),high=q3+1.5*(q3-q1);
  $('imo').textContent=`📆 ${monthName(current)} · ${n} recorded days`;const links=[['Actions','isA'],['Promotions','isP'],['Holidays','isH'],['Transactions','isT'],['Unusual days','isN'],['Store comparison','isC']];$('jmp').innerHTML=links.map(([name,id])=>`<a class="tab" href="#${id}">${name}</a>`).join('');
  $('iA').innerHTML=`<div class="ac"><div>📊</div><div>Review <b>${esc(vals[0]?.name||'the leading family')}</b>, the highest-selling family this month. ${delta==null?'No prior-month comparison is available.':`Store sales changed ${pct(delta)} per recorded day from the prior month.`}</div></div><div class="ac"><div>🔎</div><div>Check unusually high and low days alongside the recorded promotion and holiday flags. These flags do not prove a cause.</div></div>`;
- const promoted=all.filter(r=>Number(r.onpromotion)>0).map(r=>Number(r.sales)),non=all.filter(r=>!(Number(r.onpromotion)>0)).map(r=>Number(r.sales));$('iPt').textContent=`Family-day observations for ${monthName(current)}. These comparisons are descriptive and do not establish promotion effects.`;
- bars($('iPb'),[{name:`Promoted (${promoted.length})`,value:avg(promoted)},{name:`Not promoted (${non.length})`,value:avg(non)}]);
+ const promoted=all.filter(r=>Number(r.onpromotion)>0).map(r=>Number(r.sales)),non=all.filter(r=>!(Number(r.onpromotion)>0)).map(r=>Number(r.sales));$('iPt').textContent=`Family-day observations for ${monthName(current)}. Boxes show the middle 50% and white median, with 5th–95th percentile whiskers. The log axis makes skewed sales easier to read. These comparisons describe association and do not prove promotion effects.`;
+ boxplot($('iPb'),[
+  {label:'Promoted', values:promoted, color:'#a78bfa'},
+  {label:'Not promoted', values:non, color:'#64748b'}
+ ]);
  const pro=familyList.map(f=>{const a=all.filter(r=>r.family===f),p=a.filter(r=>Number(r.onpromotion)>0).map(r=>Number(r.sales)),q=a.filter(r=>!(Number(r.onpromotion)>0)).map(r=>Number(r.sales));return {name:`${f} (${p.length} days)`,value:avg(p),change:ratio(avg(p),avg(q))};}).filter(r=>r.change!=null).sort((a,b)=>b.value-a.value).slice(0,8);bars($('iPr'),pro);
  const cats=[['Holiday',d=>d.rows.some(r=>r.is_holiday)],['Weekend',d=>[0,6].includes(date(d.date).getUTCDay())],['Payday',d=>d.rows.some(r=>r.is_payday)],['Other weekdays',d=>![0,6].includes(date(d.date).getUTCDay())&&!d.rows.some(r=>r.is_holiday||r.is_payday)]];
  $('iHt').textContent='Daily averages for the selected month. Categories can overlap; these are associations, not proven causes.';bars($('iHb'),cats.map(([name,p])=>{const matched=ds.filter(p);return {name:`${name} (${matched.length})`,value:avg(matched.map(x=>x.sales))};}));
