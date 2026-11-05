@@ -11,7 +11,6 @@ import streamlit as st
 from dotenv import load_dotenv
 
 from business_data import list_stores
-from html import escape
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env.local")
@@ -152,72 +151,31 @@ if stores.empty:
     st.stop()
 
 store_options = stores.to_dict("records")
-store_labels = {
-    int(item["store_nbr"]): f'Store {int(item["store_nbr"])} · {item["city"]}, {item["state"]}'
-    for item in store_options
-}
+store_numbers = sorted(int(item["store_nbr"]) for item in store_options)
 
-st.markdown("### Choose your store")
+st.markdown("### Select your store")
 st.markdown(
-    '<div class="biz-step"><span class="biz-step-num">STEP 01 / 02 · FIND YOUR LOCATION</span>'
-    '<div>Every location below is a <strong>real store from the dataset</strong>. '
-    'You can choose any of the 54 stores, or first narrow the list by state and city. '
-    'There is no login for this university demonstration.</div></div>',
+    '<div class="biz-step"><div class="biz-step-num">STORE MANAGER · 54 STORES</div>'
+    '<div>Choose your <strong>store number</strong> from the list. '
+    'Then select <strong>Open Store Dashboard</strong> to view its '
+    'historical sales and business insights on the next page.</div></div>',
     unsafe_allow_html=True,
 )
 
-states = ["All states"] + sorted({str(item["state"]) for item in store_options})
-state_col, city_col = st.columns(2, gap="medium")
-with state_col:
-    state_filter = st.selectbox(
-        "1. Filter by state (optional)", states, key="business_state_filter"
-    )
-state_matched = [
-    item for item in store_options
-    if state_filter == "All states" or str(item["state"]) == state_filter
-]
-cities = ["All cities"] + sorted({str(item["city"]) for item in state_matched})
-with city_col:
-    current_city = st.session_state.get("business_city_filter", "All cities")
-    if current_city not in cities:
-        st.session_state.business_city_filter = "All cities"
-    city_filter = st.selectbox(
-        "2. Filter by city (optional)", cities, key="business_city_filter"
-    )
-
-filtered_stores = [
-    item for item in state_matched
-    if city_filter == "All cities" or str(item["city"]) == city_filter
-]
-filtered_numbers = sorted(int(item["store_nbr"]) for item in filtered_stores)
-st.caption(
-    f"Showing {len(filtered_numbers)} of {len(store_labels)} actual stores. "
-    "You can type a store number or city in the list to find it."
-)
 chosen = st.selectbox(
-    "3. Choose your store",
-    options=filtered_numbers,
+    "Store number",
+    options=store_numbers,
     index=None,
-    format_func=lambda number: store_labels[number],
-    placeholder="Select a store — e.g. Store 6 · Quito, Pichincha",
+    format_func=lambda number: f"Store {number}",
+    placeholder="Select a store (1–54)",
     key="business_store_picker",
 )
 
-st.markdown(
-    '<div class="biz-step"><span class="biz-step-num">STEP 02 / 02 · CONFIRM & OPEN</span>'
-    '<div>Once selected, click <strong>Open Store Dashboard</strong>. '
-    'The actual sales dashboard opens on a <strong>separate page</strong>, '
-    'with daily and monthly sales, product-family charts, and real store comparisons.</div></div>',
-    unsafe_allow_html=True,
-)
-
 if chosen is not None:
-    selected = next(item for item in filtered_stores if int(item["store_nbr"]) == chosen)
     st.markdown(
-        f'<div class="biz-selected"><div class="biz-step-num">YOUR SELECTED STORE</div>'
-        f'<h3>🏬 Store {int(chosen)}</h3>'
-        f'<p>📍 {escape(str(selected["city"]))}, {escape(str(selected["state"]))}</p>'
-        '<p>Historical sales units, not live sales · Data covers 2013–2017</p></div>',
+        f'<div class="biz-selected"><div class="biz-step-num">SELECTED STORE</div>'
+        f'<h3>🏬 Store {chosen}</h3>'
+        '<p>Ready to open historical sales analysis, 2013–2017.</p></div>',
         unsafe_allow_html=True,
     )
 
@@ -225,12 +183,9 @@ if st.button(
     "Open Store Dashboard →", key="open_selected_store",
     type="primary", disabled=chosen is None, use_container_width=True,
 ):
-    selected = next(item for item in filtered_stores if int(item["store_nbr"]) == chosen)
+    selected = next(item for item in store_options if int(item["store_nbr"]) == chosen)
     st.session_state.business_store = int(chosen)
     st.session_state.business_store_meta = selected
     st.switch_page("app_pages/manager.py")
 
-st.caption(
-    "Store selection is for exploration only; it does not authenticate a manager. "
-    "The source data covers 2013 through August 15, 2017."
-)
+st.caption("Historical university demonstration; store selection does not require an account.")
