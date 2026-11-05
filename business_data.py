@@ -1,7 +1,9 @@
-"""Read-only sales data for the store manager dashboard.
+"""Read-only, low-memory queries for the real-data Store Manager dashboard.
 
-Sales are units, not revenue. Transactions describe a store-day and repeat
-for each product family, so callers must deduplicate them by store and date.
+The project stores 3 million original records and a separate cleaned-delta
+table. Do not join both complete tables for each visitor: store-level sales
+are read directly from the original table, and cleaned store-day attributes
+are added using a small set of indexed IDs.
 """
 import pandas as pd
 
@@ -15,7 +17,7 @@ def _frame(cursor):
 
 
 def list_stores(database_url):
-    """Return actual store numbers and their city and state from the dataset."""
+    """Real, unique store numbers and locations (not illustrative choices)."""
     with _connect(database_url) as connection:
         with connection.cursor() as cursor:
             cursor.execute("""
@@ -25,62 +27,93 @@ def list_stores(database_url):
                 ORDER BY store_nbr
             """)
             stores = _frame(cursor)
-    if stores["store_nbr"].duplicated().any():
-        raise ValueError("A store has more than one recorded city or state.")
+    if stores.empty or stores["store_nbr"].duplicated().any():
+        raise ValueError("Store lookup is empty or has conflicting locations.")
     return stores
 
 
-def load_manager_data(database_url, store_nbr):
-    """Load the selected store's *prepared* records and real store benchmarks.
+def load_store_detail(database_url, store_nbr):
+    """One store's original sales with actual cleaned store-day annotations.
 
-    The original sales data is preserved in before_data and only the cleaned
-    additions live in cleaned_data. Join on ID after filtering for one store.
-    Family-day rows retain day flags and imputation provenance. Benchmarks
-    come from recorded sales for all actual stores, never simulated values.
+    The matching cleaned fields (transactions, oil, calendar and holiday flags)
+    are identical across product families on the same store/date. We only
+    query cleaned_data for one real row ID per store-day, then broadcast those
+    fields to the corresponding family rows. All sales remain exact values.
     """
     store_nbr = int(store_nbr)
-    if not 1 <= store_nbr <= 54:
-        raise ValueError("Store number must be between 1 and 54.")
+    if store_nbr < 1 or store_nbr > 54:
+        raise ValueError("Invalid store number.")
 
     with _connect(database_url) as connection:
-        # Neon free compute is much happier with index lookups for the selected
-        # store than a full three-million-row hash join between both tables.
-        connection.execute("SET LOCAL enable_hashjoin = off")
-        connection.execute("SET LOCAL enable_mergejoin = off")
-        connection.execute("SET LOCAL max_parallel_workers_per_gather = 0")
         with connection.cursor() as cursor:
             cursor.execute("""
-                SELECT b.date, b.family::text AS family, b.sales,
-                       b.onpromotion, c.transactions,
-                       c.transactions_missing,
-                       c.transactions_fill_method::text AS transactions_fill_method,
-                       c.oil_price, b.holiday_description,
-                       c.is_holiday, c.is_event, c.is_work_day, c.is_payday
-                FROM retail_phase1.before_data b
-                JOIN retail_phase1.cleaned_data c ON c.id = b.id
-                WHERE b.store_nbr = %s
-                ORDER BY b.date, b.family
+                SELECT id, date, family::text AS family, sales,
+                       onpromotion, holiday_description
+                FROM retail_phase1.before_data
+                WHERE store_nbr = %s
+                ORDER BY date, id
             """, (store_nbr,))
             detail = _frame(cursor)
             if detail.empty:
-                raise ValueError("The selected store has no cleaned sales records.")
+                raise ValueError("No recorded sales for this store.")
 
-            # Real peer benchmarks across all 54 stores, grouped by month.
-            # One family-day is one record; recorded_days counts dates, not
-            # the 33 product-family rows that repeat each store-day.
+            # Only about one ID per observed store-day (~1,600 IDs) is needed,
+            # not a 50,000+ row join against cleaned_data.
+            anchors = detail[["id", "date"]].drop_duplicates("date").copy()
+            identifiers = [int(x) for x in anchors["id"].to_list()]
             cursor.execute("""
-                SELECT store_nbr, city::text AS city, state::text AS state,
+                SELECT id, transactions, transactions_missing,
+                       transactions_fill_method::text AS transactions_fill_method,
+                       oil_price, is_holiday, is_event, is_work_day, is_payday
+                FROM retail_phase1.cleaned_data
+                WHERE id = ANY(%s)
+            """, (identifiers,))
+            prepared = _frame(cursor)
+
+    if len(prepared) != len(anchors):
+        raise ValueError("Some store-days have no prepared data. Refusing an incomplete dashboard.")
+
+    # Two validated small joins in pandas, instead of one enormous SQL join.
+    prepared_days = anchors.merge(prepared, on="id", how="left", validate="one_to_one")
+    detail = detail.merge(
+        prepared_days.drop(columns=["id"]), on="date", how="left",
+        validate="many_to_one"
+    ).drop(columns=["id"])
+    if detail["transactions"].isna().any() or detail["oil_price"].isna().any():
+        raise ValueError("Cleaned store-day values are missing unexpectedly.")
+    detail["date"] = pd.to_datetime(detail["date"])
+    detail = detail.sort_values(["date", "family"]).reset_index(drop=True)
+    return detail
+
+
+def load_monthly_benchmarks(database_url):
+    """Real monthly comparisons for 54 stores; cached separately for reuse.
+
+    The compact result has about 3,000 rows rather than 3 million rows.
+    SQL only reads the original sales quantities, which cleaning preserves.
+    """
+    with _connect(database_url) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT store_nbr,
+                       min(city::text) AS city, min(state::text) AS state,
                        date_trunc('month', date)::date AS month,
                        sum(sales::double precision) AS sales,
                        count(DISTINCT date) AS recorded_days
                 FROM retail_phase1.before_data
-                GROUP BY store_nbr, city, state, date_trunc('month', date)
+                GROUP BY store_nbr, date_trunc('month', date)
                 ORDER BY store_nbr, month
             """)
             monthly = _frame(cursor)
-
-    detail["date"] = pd.to_datetime(detail["date"])
+    if monthly.empty:
+        raise ValueError("Monthly peer benchmarks are unavailable.")
     monthly["month"] = pd.to_datetime(monthly["month"])
-    if detail["date"].isna().any() or monthly["month"].isna().any():
-        raise ValueError("Sales data contains invalid dates.")
-    return {"detail": detail, "monthly": monthly}
+    return monthly
+
+
+def load_manager_data(database_url, store_nbr):
+    """Compatibility helper for callers that need both datasets."""
+    return {
+        "detail": load_store_detail(database_url, store_nbr),
+        "monthly": load_monthly_benchmarks(database_url),
+    }
