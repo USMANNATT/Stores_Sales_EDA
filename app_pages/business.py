@@ -10,8 +10,8 @@ import psycopg
 import streamlit as st
 from dotenv import load_dotenv
 
-from business_data import list_stores, load_store_detail, load_monthly_benchmarks
-from business_dashboard import render_business_dashboard
+from business_data import list_stores
+from html import escape
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env.local")
@@ -44,6 +44,15 @@ st.markdown("""
 .biz-choice-sub {color: #a5b3c5; font-size: .96rem; line-height: 1.6;}
 .biz-note {padding: 13px 16px; background: #101923; border-left: 3px solid #22d3ee;
            border-radius: 0 10px 10px 0; color: #bac7d6; margin: 17px 0;}
+.biz-step {background:#0c101a;border:1px solid #293847;border-radius:15px;padding:18px 20px;
+  line-height:1.65;margin:11px 0 20px;color:#c2cedd;}
+.biz-step strong {color:#f4f9fd;}
+.biz-step-num {color:#22d3ee;font:750 .8rem ui-monospace,monospace;letter-spacing:.12em;}
+.biz-selected {background:linear-gradient(105deg,#101e2b,#131325);border:1px solid #326275;
+ border-radius:16px;padding:20px 22px;margin:17px 0;}
+.biz-selected h3 {margin:5px 0;color:#f2f8fb;font-size:1.4rem;}
+.biz-selected p {margin:3px 0;color:#a9b8cb;}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -53,15 +62,6 @@ def cached_stores(database_url):
     return list_stores(database_url)
 
 
-@st.cache_data(ttl=3600, show_spinner=False, max_entries=4)
-def cached_store_detail(database_url, store_number):
-    return load_store_detail(database_url, store_number)
-
-
-@st.cache_data(ttl=21600, show_spinner=False, max_entries=1)
-def cached_monthly_benchmarks(database_url):
-    # Shared by every store: do not repeat an all-store aggregate on each click.
-    return load_monthly_benchmarks(database_url)
 
 
 if "business_view" not in st.session_state:
@@ -72,6 +72,9 @@ if "business_store" not in st.session_state:
 header_cols = st.columns([1, 3])
 with header_cols[0]:
     if st.button("← Main Homepage", key="business_home", use_container_width=True):
+        st.session_state.business_view = None
+        st.session_state.business_store = None
+        st.session_state.pop("business_store_meta", None)
         st.switch_page("app_pages/home.py")
 
 st.markdown('<div class="biz-overline">CORPORACIÓN FAVORITA · HISTORICAL SALES</div>', unsafe_allow_html=True)
@@ -150,65 +153,84 @@ if stores.empty:
 
 store_options = stores.to_dict("records")
 store_labels = {
-    int(s["store_nbr"]): f"Store {s['store_nbr']} · {s['city']}, {s['state']}"
-    for s in store_options
+    int(item["store_nbr"]): f'Store {int(item["store_nbr"])} · {item["city"]}, {item["state"]}'
+    for item in store_options
 }
-if st.session_state.business_store not in store_labels:
-    st.session_state.business_store = None
 
-if st.session_state.business_store is None:
-    st.markdown("### Select one store")
-    st.caption(f"{len(store_labels)} stores available. City and state come from the actual dataset.")
-    chosen = st.selectbox(
-        "Store number and location", options=sorted(store_labels),
-        index=None, format_func=store_labels.get,
-        placeholder="Choose a store, e.g. Store 44 · Quito",
-        key="business_store_picker",
+st.markdown("### Choose your store")
+st.markdown(
+    '<div class="biz-step"><span class="biz-step-num">STEP 01 / 02 · FIND YOUR LOCATION</span>'
+    '<div>Every location below is a <strong>real store from the dataset</strong>. '
+    'You can choose any of the 54 stores, or first narrow the list by state and city. '
+    'There is no login for this university demonstration.</div></div>',
+    unsafe_allow_html=True,
+)
+
+states = ["All states"] + sorted({str(item["state"]) for item in store_options})
+state_col, city_col = st.columns(2, gap="medium")
+with state_col:
+    state_filter = st.selectbox(
+        "1. Filter by state (optional)", states, key="business_state_filter"
     )
-    if chosen is not None:
-        matched = next(s for s in store_options if int(s["store_nbr"]) == chosen)
-        st.markdown(
-            f'<div class="biz-note">Selected <b>Store {chosen}</b> in '
-            f'<b>{matched["city"]}, {matched["state"]}</b>. '
-            'The dashboard will use this store’s historical sales records.</div>',
-            unsafe_allow_html=True,
-        )
-    if st.button("Open Store Dashboard →", key="open_selected_store",
-                 type="primary", disabled=chosen is None):
-        st.session_state.business_store = int(chosen)
-        st.rerun()
-    st.stop()
+state_matched = [
+    item for item in store_options
+    if state_filter == "All states" or str(item["state"]) == state_filter
+]
+cities = ["All cities"] + sorted({str(item["city"]) for item in state_matched})
+with city_col:
+    current_city = st.session_state.get("business_city_filter", "All cities")
+    if current_city not in cities:
+        st.session_state.business_city_filter = "All cities"
+    city_filter = st.selectbox(
+        "2. Filter by city (optional)", cities, key="business_city_filter"
+    )
 
-with nav_cols[1]:
-    if st.button("← Change Store", key="business_change_store", use_container_width=True):
-        st.session_state.business_store = None
-        st.rerun()
+filtered_stores = [
+    item for item in state_matched
+    if city_filter == "All cities" or str(item["city"]) == city_filter
+]
+filtered_numbers = sorted(int(item["store_nbr"]) for item in filtered_stores)
+st.caption(
+    f"Showing {len(filtered_numbers)} of {len(store_labels)} actual stores. "
+    "You can type a store number or city in the list to find it."
+)
+chosen = st.selectbox(
+    "3. Choose your store",
+    options=filtered_numbers,
+    index=None,
+    format_func=lambda number: store_labels[number],
+    placeholder="Select a store — e.g. Store 6 · Quito, Pichincha",
+    key="business_store_picker",
+)
 
-store_number = int(st.session_state.business_store)
-store = next(s for s in store_options if int(s["store_nbr"]) == store_number)
-st.caption(f'Store {store_number} · {store["city"]}, {store["state"]} · '
-           'Cleaned sales data, 2013 to August 2017')
+st.markdown(
+    '<div class="biz-step"><span class="biz-step-num">STEP 02 / 02 · CONFIRM & OPEN</span>'
+    '<div>Once selected, click <strong>Open Store Dashboard</strong>. '
+    'The actual sales dashboard opens on a <strong>separate page</strong>, '
+    'with daily and monthly sales, product-family charts, and real store comparisons.</div></div>',
+    unsafe_allow_html=True,
+)
 
-try:
-    with st.status("Preparing your historical Store Manager dashboard…",
-                   expanded=True, state="running") as progress:
-        st.write("1 / 2 · Reading this store's recorded sales and prepared store-day data")
-        detail = cached_store_detail(database_url, store_number)
-        st.write(f"✓ {len(detail):,} product-family sales records found.")
-        st.write("2 / 2 · Loading comparisons for real stores in the same city and state")
-        monthly = cached_monthly_benchmarks(database_url)
-        st.write("✓ Historical peer benchmarks are ready.")
-        progress.update(label="Historical sales dashboard ready",
-                        state="complete", expanded=False)
-except (psycopg.Error, ValueError, KeyError, TypeError) as error:
-    st.error("The store's historical dataset could not be loaded.")
-    st.caption(f"Diagnostic: {type(error).__name__}"
-               + (f" · PostgreSQL code: {error.sqlstate}"
-                  if isinstance(error, psycopg.Error) and error.sqlstate else "")
-               + ". See Manage app → Logs for full details.")
-    if st.button("↻ Try loading again", key="retry_business", type="primary"):
-        st.cache_data.clear()
-        st.rerun()
-    st.stop()
+if chosen is not None:
+    selected = next(item for item in filtered_stores if int(item["store_nbr"]) == chosen)
+    st.markdown(
+        f'<div class="biz-selected"><div class="biz-step-num">YOUR SELECTED STORE</div>'
+        f'<h3>🏬 Store {int(chosen)}</h3>'
+        f'<p>📍 {escape(str(selected["city"]))}, {escape(str(selected["state"]))}</p>'
+        '<p>Historical sales units, not live sales · Data covers 2013–2017</p></div>',
+        unsafe_allow_html=True,
+    )
 
-render_business_dashboard({"detail": detail, "monthly": monthly}, store)
+if st.button(
+    "Open Store Dashboard →", key="open_selected_store",
+    type="primary", disabled=chosen is None, use_container_width=True,
+):
+    selected = next(item for item in filtered_stores if int(item["store_nbr"]) == chosen)
+    st.session_state.business_store = int(chosen)
+    st.session_state.business_store_meta = selected
+    st.switch_page("app_pages/manager.py")
+
+st.caption(
+    "Store selection is for exploration only; it does not authenticate a manager. "
+    "The source data covers 2013 through August 15, 2017."
+)
