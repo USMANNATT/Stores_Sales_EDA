@@ -19,3 +19,30 @@ __pycache__/
 !.env.example
 node_modules/
 .neon
+
+# Private/local machine configuration (do not push with git add .)
+.agents/
+.codex/
+.streamlit/secrets.toml
+.streamlit/secrets*.toml
+*.pem
+*.key
+
+# Python build artifacts and local runtime state
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+*.log
+
+# Local ETL checkpoints and machine-specific files
+*.pkl
+*.pickle
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
