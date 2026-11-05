@@ -13,6 +13,8 @@ import psycopg
 import streamlit as st
 from dotenv import load_dotenv
 
+from pipeline_animation import render_project_pipeline
+
 from technical_data import (
     duplicate_key_count, get_fill_methods, get_histogram,
     get_sample, get_snapshot, get_statistics, get_comparison_samples,
@@ -705,145 +707,16 @@ elif section.startswith("05"):
 
 
 elif section.startswith("06"):
-    section_head("06", "FOLLOW THE DATA", "Interactive ETL + EDA Pipeline",
-                 "A six-stage presentation of the actual project. Each press reveals one stage, like a PowerPoint slide.")
-
-    steps = [
-        {
-            "number": "01", "icon": "📥", "title": "Extract",
-            "metric": "5 CSV files",
-            "summary": "We manually downloaded the Kaggle Corporación Favorita CSV files.",
-            "detail": "The five sources were train.csv (sales), stores.csv (locations), "
-                      "transactions.csv (store-day customers), oil.csv (daily WTI prices), "
-                      "and holidays_events.csv (calendar and locale information). "
-                      "The original files were kept for reproducibility.",
-            "source": "notebooks/01_data_merging.ipynb",
-        },
-        {
-            "number": "02", "icon": "🔗", "title": "Merge",
-            "metric": f'{snap["original_count"]:,} rows',
-            "summary": "Joined the source tables using validated matching keys.",
-            "detail": "Sales records were left-joined to stores by store_nbr, transactions "
-                      "by date + store_nbr, oil by date, and holidays/events by each store's "
-                      "national, state or city applicability. We checked that merging "
-                      "preserved the original sales row count.",
-            "source": "notebooks/01_data_merging.ipynb",
-        },
-        {
-            "number": "03", "icon": "📊", "title": "EDA · Original",
-            "metric": "Raw sales",
-            "summary": "Examined the original skewed data before changing it.",
-            "detail": "Created sales histograms, store-level histograms, zero-sales "
-                      "heatmaps, promotion boxplots, daily/monthly/yearly sales trends, "
-                      "growth charts, and holiday comparisons. These plots revealed "
-                      "the long right tail and many genuine zero-sales records.",
-            "source": "notebooks/02_eda_before_cleaning.ipynb",
-        },
-        {
-            "number": "04", "icon": "⚙️", "title": "Clean & Validate",
-            "metric": "38 columns",
-            "summary": "Filled missing context and added new analysis features.",
-            "detail": "Flagged missing transactions and oil prices before filling them; "
-                      "created location-aware holiday, calendar, payday and extreme-value "
-                      "indicators plus sales_log1p. Original sales values remained unchanged. "
-                      "The notebook validates the full DataFrame with pandas and checks "
-                      "a 100,000-row sample using Pydantic.",
-            "source": "notebooks/03_data_cleaning.ipynb",
-        },
-        {
-            "number": "05", "icon": "🔎", "title": "EDA · Cleaned",
-            "metric": "Rechecked",
-            "summary": "Compared prepared data with the original and explored patterns again.",
-            "detail": "Checked whether row counts, observed values and missing-value "
-                      "policies were preserved. Compared sales and log distributions, "
-                      "transaction estimates, oil-price filling, weekday/holiday/payday "
-                      "patterns, sales anomalies, and correlations.",
-            "source": "notebooks/04_eda_after_cleaning.ipynb",
-        },
-        {
-            "number": "06", "icon": "🗄️", "title": "Load & Deploy",
-            "metric": f'{snap["cleaned_count"]:,} rows',
-            "summary": "Published the original and cleaned datasets in Neon and deployed this dashboard.",
-            "detail": "The database loader stores the shared original values and the "
-                      "additional cleaned columns compactly, then exposes complete "
-                      "read-only SQL views for both datasets. Streamlit retrieves "
-                      "aggregated measurements from Neon; opening this website "
-                      "does not rerun the ETL pipeline.",
-            "source": "scripts/load_phase1_data.py",
-        },
-    ]
-    if "pipeline_slide" not in st.session_state:
-        st.session_state.pipeline_slide = 0
-    st.session_state.pipeline_slide = max(0, min(len(steps)-1, st.session_state.pipeline_slide))
-    active = st.session_state.pipeline_slide
-
-    st.markdown(
-        '<div class="comparison-tip">Start at <strong>Extract</strong>. Click '
-        '<strong>Next</strong> or press <strong>Enter</strong> on your keyboard to '
-        'reveal the next stage. Use <strong>←</strong> to go back. '
-        'The next stage will appear only when you advance.</div>',
-        unsafe_allow_html=True,
+    section_head(
+        "06", "HOW THE PROJECT WAS COMPLETED?", "Animated Project Pipeline",
+        "Five connected stages from Kaggle data preparation to saved project results. "
+        "This is an illustrated walkthrough of completed work, not a live-running ETL process."
     )
-    previous, middle, following, restart = st.columns([1.15, 1.8, 1.15, 0.85], gap="small")
-    with previous:
-        st.button("← Previous", key="pipeline_previous",
-                  on_click=lambda: st.session_state.update(pipeline_slide=max(0, st.session_state.pipeline_slide-1)),
-                  disabled=active == 0, shortcut="Left", use_container_width=True)
-    with middle:
-        st.progress((active + 1) / len(steps), text=f"Slide {active + 1} of {len(steps)}")
-    with following:
-        st.button("Next →", key="pipeline_next", type="primary",
-                  on_click=lambda: st.session_state.update(pipeline_slide=min(len(steps)-1, st.session_state.pipeline_slide+1)),
-                  disabled=active == len(steps)-1, shortcut="Enter", use_container_width=True)
-    with restart:
-        st.button("↻ Restart", key="pipeline_restart",
-                  on_click=lambda: st.session_state.update(pipeline_slide=0),
-                  use_container_width=True)
-
-    cards = []
-    for idx, item in enumerate(steps):
-        state = "active" if idx == active else "done" if idx < active else "locked"
-        if idx <= active:
-            contents = (
-                f'<div class="pipe-ico">{item["icon"]}</div>'
-                f'<div class="pipe-num">STAGE {item["number"]}</div>'
-                f'<div class="pipe-name">{escape(item["title"])}</div>'
-                f'<div class="pipe-amount">{escape(item["metric"])}</div>'
-            )
-        else:
-            contents = (
-                f'<div class="pipe-ico">○</div>'
-                f'<div class="pipe-num">STAGE {item["number"]}</div>'
-                '<div class="pipe-name">Next to reveal</div>'
-            )
-        cards.append(f'<div class="pipe-card {state}">{contents}</div>')
-    st.markdown('<div class="pipe-track">' + "".join(cards) + '</div>', unsafe_allow_html=True)
-
-    shown = steps[active]
-    st.markdown(
-        f'<div class="presentation-card"><div class="eyebrow">SLIDE {shown["number"]} / 06</div>'
-        f'<div class="presentation-heading">{shown["icon"]} {escape(shown["title"])}</div>'
-        f'<div class="presentation-text"><strong>{escape(shown["summary"])}</strong><br>'
-        f'{escape(shown["detail"])}</div>'
-        f'<div class="presentation-tag">{escape(shown["metric"])} · Project evidence</div></div>',
-        unsafe_allow_html=True,
+    render_project_pipeline(snap["cleaned_count"])
+    st.caption(
+        "The final stage groups dataset storage, database access and dashboard presentation "
+        "together. No simulated workers, live ingestion metrics or fabricated job status."
     )
-    st.markdown(
-        f'[Open relevant project source on GitHub]'
-        f'(https://github.com/USMANNATT/Stores_Sales_EDA/blob/codex/phase1-deployment/{shown["source"]})'
-    )
-    if active == len(steps) - 1:
-        st.success("Presentation complete: all six stages have been revealed.")
-        st.markdown("#### Actual database row counts")
-        one, two = st.columns(2)
-        with one:
-            card("Before cleaning", f'{snap["original_count"]:,}', "Original merged SQL view")
-        with two:
-            card("After cleaning", f'{snap["cleaned_count"]:,}', "Prepared SQL view")
-        st.caption("The loader checks row counts, sales totals and sampled values; "
-                   "Pydantic checked a 100,000-row sample, not all 3 million rows.")
-
-
 
 
 else:
