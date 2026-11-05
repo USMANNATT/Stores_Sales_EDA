@@ -20,8 +20,13 @@ business = st.Page(
     title="Business Dashboard",
     url_path="business",
 )
+manager = st.Page(
+    "app_pages/manager.py",
+    title="Store Manager Dashboard",
+    url_path="store-manager",
+)
 
 # Navigation is displayed as two large choices on the home page.
 # Both destination pages also work via their direct links.
-page = st.navigation([home, technical, business], position="hidden")
+page = st.navigation([home, technical, business, manager], position="hidden")
 page.run()
