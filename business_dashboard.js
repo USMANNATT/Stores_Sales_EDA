@@ -103,8 +103,47 @@ function renderInsights(){
  $('iTt').textContent='Transaction counts are store-day values repeated across families. Each date is counted once. Missing source counts were filled during cleaning.';
  $('iTk').innerHTML=`<div class="card"><div class="k">${fmt(sum(obs.map(x=>x.value)))}</div><div class="l">Observed transactions · ${obs.length} days</div></div><div class="card"><div class="k">${fmt(sum(imp.map(x=>x.value)))}</div><div class="l">Imputed transactions · ${imp.length} days</div></div>`;line($('iTc'),tx.map(x=>({value:x.value,label:`${x.date} · ${x.missing?'imputed':'observed'} · ${x.method||''}`,short:x.date.slice(8),color:x.missing?'#fbbf24':'#22d3ee'})));
  const out=ds.filter(x=>x.sales<low||x.sales>high).sort((a,b)=>Math.abs(b.sales-mean)-Math.abs(a.sales-mean));$('iNt').textContent=`${out.length} days fall outside the 1.5 × IQR range for this month. Flags identify unusual values, not their causes.`;line($('iNc'),ds.map(x=>({value:x.sales,label:x.date,short:x.date.slice(8)})));$('iNl').innerHTML=out.length?out.map(x=>`<div class="mv"><span>${esc(x.date)}</span><b>${fmt(x.sales)} units</b></div>`).join(''):'<p class="l">No days flagged.</p>';
- const comp=comparison.filter(r=>r.month===current),target=comp.find(r=>Number(r.store_nbr)===Number(store.store_nbr));const per=r=>r.recorded_days?Number(r.sales)/Number(r.recorded_days):null;const city=comp.filter(r=>r.city===store.city).map(per).filter(v=>v!=null),state=comp.filter(r=>r.state===store.state).map(per).filter(v=>v!=null),chain=comp.map(per).filter(v=>v!=null);
- $('iCt').textContent=`Average units per recorded day for ${monthName(current)}. City and state use the dataset’s actual store locations; averages include the selected store.`;bars($('iCm'),[{name:'Your store',value:target?per(target):0},{name:`${store.city} average`,value:avg(city)||0},{name:`${store.state} average`,value:avg(state)||0},{name:'Chain average',value:avg(chain)||0}]);
+
+ // Only real stores from the actual city and state can be chosen as peers.
+ // Benchmarks are computed on the same month and normalized by recorded days.
+ const comp=comparison.filter(r=>r.month===current);
+ const ownStore=Number(store.store_nbr);
+ const target=comp.find(r=>Number(r.store_nbr)===ownStore);
+ const per=r=>r && Number(r.recorded_days)>0 ? Number(r.sales)/Number(r.recorded_days) : null;
+ const peers=comp.filter(r=>Number(r.store_nbr)!==ownStore && r.state===store.state)
+                 .sort((a,b)=>Number(b.city===store.city)-Number(a.city===store.city) ||
+                               Number(a.store_nbr)-Number(b.store_nbr));
+ const peerPicker=$('peerStore');
+ const priorSelection=peerPicker.value;
+ peerPicker.innerHTML=peers.length
+   ? peers.map(r=>`<option value="${Number(r.store_nbr)}">Store ${Number(r.store_nbr)} · ${esc(r.city)}, ${esc(r.state)}${r.city===store.city?' · Same city':''}</option>`).join('')
+   : '<option value="">No other recorded store in this state</option>';
+ peerPicker.disabled=!peers.length;
+ if(peers.some(r=>String(r.store_nbr)===priorSelection)) peerPicker.value=priorSelection;
+
+ function updatePeerComparison() {
+   const chosen=peers.find(r=>String(r.store_nbr)===peerPicker.value);
+   const other=comp.filter(r=>Number(r.store_nbr)!==ownStore);
+   const inCity=other.filter(r=>r.city===store.city).map(per).filter(Number.isFinite);
+   const inState=other.filter(r=>r.state===store.state).map(per).filter(Number.isFinite);
+   const chain=other.map(per).filter(Number.isFinite);
+   const cityMean=avg(inCity),stateMean=avg(inState),chainMean=avg(chain);
+   $('iCt').textContent=`Selected period: ${monthName(current)}. ${chosen?
+      'Peer Store '+chosen.store_nbr+' is in '+chosen.city+', '+chosen.state+'.':
+      'No other store has a record in the same state for this period.'}
+      City and state averages exclude your own store; the chain benchmark uses the remaining ${chain.length} stores.
+      Values are units per recorded day; missing peer groups show “—”, not zero.`;
+   bars($('iCm'),[
+       {name:`Store ${ownStore} (yours)`,value:per(target)},
+       {name:chosen?`Store ${chosen.store_nbr} · ${chosen.city}`:'Selected peer',value:per(chosen)},
+       {name:`${store.city} peers (${inCity.length})`,value:cityMean},
+       {name:`${store.state} peers (${inState.length})`,value:stateMean},
+       {name:`Other stores (${chain.length})`,value:chainMean}
+   ]);
+ }
+ peerPicker.onchange=updatePeerComparison;
+ updatePeerComparison();
+
 }
 function render(){navigation();renderMain();renderProduct();}
 render();
