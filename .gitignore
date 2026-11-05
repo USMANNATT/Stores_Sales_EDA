@@ -43,6 +43,5 @@ dist/
 # Local ETL checkpoints and machine-specific files
 *.pkl
 *.pickle
-.ipynb_checkpoints/
 .DS_Store
 Thumbs.db
