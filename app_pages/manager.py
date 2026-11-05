@@ -144,9 +144,12 @@ try:
         progress.progress(92, text="STEP 3 OF 3 · Building interactive dashboard")
         # The renderer produces the existing Codex HTML/JS view, with a
         # compressed, lossless payload for the selected store.
-        render_business_dashboard({"detail": detail, "monthly": monthly}, store)
-        progress.progress(100, text="READY · Your historical sales dashboard is prepared")
-        status.caption("✓ Interactive historical dashboard prepared.")
+        progress.progress(100, text="READY · Preparing the interactive sales charts")
+        status.caption("✓ Dataset verified; opening dashboard.")
+    # Render OUTSIDE the progress placeholder: removing the completed progress
+    # must not remove the HTML chart component.
+    render_business_dashboard({"detail": detail, "monthly": monthly}, store)
+    progress_area.empty()
 except (psycopg.Error, ValueError, KeyError, TypeError, OSError) as error:
     progress_area.empty()
     st.error("The selected store dashboard could not be prepared.")
