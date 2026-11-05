@@ -10,7 +10,7 @@ import psycopg
 import streamlit as st
 from dotenv import load_dotenv
 
-from business_data import list_stores, load_manager_data
+from business_data import list_stores, load_store_detail, load_monthly_benchmarks
 from business_dashboard import render_business_dashboard
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,9 +53,15 @@ def cached_stores(database_url):
     return list_stores(database_url)
 
 
-@st.cache_data(ttl=3600, show_spinner="Loading this store's recorded sales…", max_entries=5)
-def cached_manager_data(database_url, store_number):
-    return load_manager_data(database_url, store_number)
+@st.cache_data(ttl=3600, show_spinner=False, max_entries=4)
+def cached_store_detail(database_url, store_number):
+    return load_store_detail(database_url, store_number)
+
+
+@st.cache_data(ttl=21600, show_spinner=False, max_entries=1)
+def cached_monthly_benchmarks(database_url):
+    # Shared by every store: do not repeat an all-store aggregate on each click.
+    return load_monthly_benchmarks(database_url)
 
 
 if "business_view" not in st.session_state:
@@ -184,11 +190,25 @@ st.caption(f'Store {store_number} · {store["city"]}, {store["state"]} · '
            'Cleaned sales data, 2013 to August 2017')
 
 try:
-    manager_data = cached_manager_data(database_url, store_number)
+    with st.status("Preparing your historical Store Manager dashboard…",
+                   expanded=True, state="running") as progress:
+        st.write("1 / 2 · Reading this store's recorded sales and prepared store-day data")
+        detail = cached_store_detail(database_url, store_number)
+        st.write(f"✓ {len(detail):,} product-family sales records found.")
+        st.write("2 / 2 · Loading comparisons for real stores in the same city and state")
+        monthly = cached_monthly_benchmarks(database_url)
+        st.write("✓ Historical peer benchmarks are ready.")
+        progress.update(label="Historical sales dashboard ready",
+                        state="complete", expanded=False)
 except (psycopg.Error, ValueError, KeyError, TypeError) as error:
-    st.error("Could not load the selected store's historical data.")
+    st.error("The store's historical dataset could not be loaded.")
     st.caption(f"Diagnostic: {type(error).__name__}"
-               + (f" · PostgreSQL code: {error.sqlstate}" if isinstance(error, psycopg.Error) and error.sqlstate else ""))
+               + (f" · PostgreSQL code: {error.sqlstate}"
+                  if isinstance(error, psycopg.Error) and error.sqlstate else "")
+               + ". See Manage app → Logs for full details.")
+    if st.button("↻ Try loading again", key="retry_business", type="primary"):
+        st.cache_data.clear()
+        st.rerun()
     st.stop()
 
-render_business_dashboard(manager_data, store)
+render_business_dashboard({"detail": detail, "monthly": monthly}, store)
