@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Ecuador Sales · Store Manager Dashboard</title><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"><style>:root{color-scheme:dark;--bg:#000;--card:#0b0b10;--line:#1c1c26;--tx:#f2f2f7;--mu:#8b8b9e;--c1:#22d3ee;--c2:#a78bfa;--ok:#34d399;--wa:#fbbf24;--er:#f87171;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box}html{scroll-behavior:smooth;scrollbar-color:#364153 #080a0f}
 body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.55 Inter,system-ui,sans-serif}
-main{max-width:none;width:100%;margin:0;padding:20px clamp(12px,2vw,30px) 65px}
+main{max-width:none;width:100%;margin:0;padding:18px clamp(8px,1.3vw,20px) 65px}
 .mono{font-family:'JetBrains Mono',ui-monospace,monospace}
 .top{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:14px;margin-bottom:16px}
 .top h1{margin:2px 0 0;font-size:clamp(26px,4vw,38px);letter-spacing:-.5px;background:linear-gradient(90deg,#fff,var(--c1) 70%,var(--c2));-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -28,30 +28,6 @@ svg{width:100%;height:auto;display:block}svg text{fill:var(--mu);font:11px 'JetB
 .pill{padding:5px 12px;border:1px solid var(--line);border-radius:99px;font-size:13px;color:var(--mu)}
 @media(max-width:600px){.hr{grid-template-columns:100px 1fr 62px}.dl{display:none}.g2{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.draw{stroke-dashoffset:0}.fade{opacity:1}}
-
-/* Chart variety: sales-share donut, weekday intensity and peer dot plot. */
-.donut-layout{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:22px;align-items:center;margin:14px 0 10px;}
-.donut-svg{max-width:260px;margin:0 auto;}
-.donut-total{fill:#f4f6fd;font:750 23px Inter,system-ui,sans-serif;}
-.donut-caption{fill:#9da8b9;font:12px Inter,system-ui,sans-serif;}
-.donut-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 15px;}
-.donut-legend{display:flex;gap:8px;align-items:center;font-size:13px;min-width:0;color:#b8c3d2;}
-.donut-legend i{flex:0 0 10px;height:10px;border-radius:4px;}
-.donut-legend span{flex:1;min-width:0;overflow-wrap:anywhere;}
-.donut-legend strong{color:#f1f5fa;font-family:ui-monospace,monospace;}
-.family-details{border-top:1px solid #2b303e;margin-top:12px;padding-top:12px;}
-.family-details summary{cursor:pointer;color:#22d3ee;font-size:14px;font-weight:600;padding:8px 3px;}
-.family-chip-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:8px;margin-top:12px;}
-.family-chip{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;background:#111721;border:1px solid #263143;color:#e4eaf5;border-radius:10px;padding:11px 12px;cursor:pointer;font:13px Inter,system-ui,sans-serif;}
-.family-chip:hover,.family-chip:focus-visible{border-color:#22d3ee;background:#12313a;}
-.family-chip b{font:600 11px ui-monospace,monospace;color:#91d7e5;white-space:nowrap;}
-.weekday-heatmap{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:18px 0 10px;}
-.weekday-heat-cell{border:1px solid #263143;border-radius:12px;min-height:94px;padding:10px 6px;display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;text-align:center;}
-.weekday-heat-cell span{font-weight:700;font-size:12px;color:#e1ebf5;}
-.weekday-heat-cell strong{font:700 clamp(12px,1.4vw,16px) ui-monospace,monospace;color:#fff;}
-.weekday-heat-cell small{font-size:10px;color:#dbe8ee;}
-@media(max-width:860px){.donut-layout{grid-template-columns:1fr}.donut-list{grid-template-columns:repeat(2,minmax(0,1fr));}}
-@media(max-width:600px){.donut-list{grid-template-columns:1fr}.weekday-heatmap{grid-template-columns:repeat(4,minmax(0,1fr));}}
 </style></head><body><style>.hr{cursor:pointer;border-radius:8px;transition:.2s}.hr:hover{background:#12121a}.hr.sel{background:#22d3ee14;outline:1px solid #22d3ee66}.hr.neg .ht i{background:linear-gradient(90deg,#b91c1c,#f87171)}
 .pg{height:18px;background:#14141c;border-radius:9px;position:relative;margin:14px 0 8px}.pg i{display:block;height:100%;width:0;border-radius:9px;transition:width 1.5s cubic-bezier(.2,.7,.2,1)}.tg{position:absolute;top:-5px;bottom:-5px;left:83.3%;width:2px;background:#fff}
 .mv{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:10px;background:#0f0f15;margin-bottom:8px;font-size:15px}.sh{font-weight:600;font-size:15px;margin:6px 0 8px}
@@ -76,12 +52,12 @@ svg{width:100%;height:auto;display:block}svg text{fill:var(--mu);font:11px 'JetB
 <div class="card"><div class="k" id="k2">0</div><div class="l" id="l2">vs last month</div></div>
 <div class="card"><div class="k" id="k3" style="font-size:24px">–</div><div class="l">Busiest day</div></div>
 <div class="card"><div class="k" id="k4" style="font-size:24px">–</div><div class="l" id="l4">Best-selling family</div></div></div>
-<div class="card"><h3>🛒 What each product family sold</h3><p class="cap">The donut shows how the leading families contribute to total sales. Expand the full family list and click a category to see its daily trend. All numbers are real sales units.</p><div class="scroll" id="br"></div></div>
+<div class="card"><h3>🛒 What each product family sold</h3><p class="cap">Longest bar = best seller. Cyan = top 3. <b class="down">Red = sold less than last month.</b> ▲/▼ compares with last month, per day. <b>Click a family</b> to see it day by day below.</p><div class="scroll" id="br"></div></div>
 <div class="card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center"><h3>📈 Sales day by day</h3><select id="pr" aria-label="Choose product family"></select></div><p class="cap">How to read: higher line = more units sold that day. Choose one family on the right, or click a product in the list above. Hover for any day.</p><div id="ln"></div></div>
 <div class="card" id="gc"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 id="gh"></h3><button class="btn" id="gtg">Show ▾</button></div><div id="gw" style="display:none"><p class="cap" id="gt" style="margin-top:8px"></p><div id="gl"></div></div></div>
 <div class="grid" style="margin-top:14px" id="ins"></div>
-
-<div class="g2"><div class="card"><h3>🗓️ Best days of the week</h3><p class="cap">Sales intensity by day of week: brighter cells mean higher average recorded unit sales.</p><div id="wdc"></div><p id="wdt" style="margin:8px 0 0"></p></div>
+<div class="card"><h3>🎯 Monthly goal</h3><p class="cap">Illustrative goal = 8% more than the same month last year. Comparisons use matching recorded days when a month is partial.</p><div id="gk"></div></div>
+<div class="g2"><div class="card"><h3>🗓️ Best days of the week</h3><p class="cap">Average units per weekday this month. Use it to plan staff and stock.</p><div id="wdc"></div><p id="wdt" style="margin:8px 0 0"></p></div>
 <div class="card"><h3>👀 Families to watch</h3><p class="cap">Biggest risers and fallers vs last month (per day), for the whole store.</p><div id="mvl"></div></div></div>
 <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;border-color:#22d3ee44;background:linear-gradient(120deg,#22d3ee12,#a78bfa10)"><div><h3>🔎 See one family day by day</h3><p class="cap" style="margin:4px 0 0">Open the calendar for daily sales and recorded context.</p></div><button class="btn" id="goP" style="background:linear-gradient(90deg,#22d3ee,#a78bfa);color:#000;border:0;font-weight:600;font-size:16px;padding:12px 22px">Open family page →</button></div>
 <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;border-color:#a78bfa44;background:linear-gradient(120deg,#a78bfa12,#22d3ee10)"><div><h3>📊 Business insights &amp; actions</h3><p class="cap" style="margin:4px 0 0">Promotions, holidays and payday, transactions, unusual days, store comparison, and what to do next.</p></div><button class="btn" id="goI" style="background:linear-gradient(90deg,#a78bfa,#22d3ee);color:#000;border:0;font-weight:600;font-size:16px;padding:12px 22px">Open insights page →</button></div>
@@ -104,10 +80,10 @@ svg{width:100%;height:auto;display:block}svg text{fill:var(--mu);font:11px 'JetB
 <div class="card" id="isA"><h3>💡 What to do next</h3><p class="cap">Simple suggestions generated from the analysis on this page. Most important first.</p><div id="iA"></div></div>
 <div class="card" id="isP"><h3>🏷️ Promotion comparison</h3><p class="cap" id="iPt"></p><div class="g2" style="margin-top:0"><div><div class="sh">Average sales per family-day, promoted vs not promoted</div><div id="iPb"></div></div><div><div class="sh">Average sales on promotion days, by family</div><div id="iPr"></div></div></div></div>
 <div class="card" id="isH"><h3>🎉 Holidays, weekends &amp; payday</h3><p class="cap" id="iHt"></p><div class="g2" style="margin-top:0"><div><div class="sh">Average units on each type of day</div><div id="iHb"></div></div><div><div class="sh">Historical comparison: daily units around Christmas 2016</div><div id="iHl"></div></div></div></div>
-<div class="card" id="isT"><h3>🧾 Transactions</h3><p class="cap" id="iTt"></p><div class="grid" id="iTk"></div><div class="lg" style="margin:14px 0 8px"><span><i style="background:#22d3ee"></i>Observed (really counted)</span><span><i style="background:#fbbf2455;border:1px dashed #fbbf24"></i>Estimated (filled in by the model)</span></div><div id="iTc"></div></div>
+<div class="card" id="isT"><h3>🧾 Transactions</h3><p class="cap" id="iTt"></p><div class="grid" id="iTk"></div><div class="lg" style="margin:14px 0 8px"><span><i style="background:#22d3ee"></i>Observed (really counted)</span><span><i style="background:#fbbf2455;border:1px dashed #fbbf24"></i>Estimated (filled in by the model)</span></div></div>
 <div class="card" id="isN"><h3>🚨 Unusual sales days</h3><p class="cap" id="iNt"></p><div id="iNc"></div><div id="iNl" style="margin-top:12px"></div></div>
 <div class="card" id="isC"><h3>🏬 How your store compares</h3>
-<p class="cap">Dot chart of average units sold per recorded day. Compare your store with a real store in the same city or state.</p>
+<p class="cap">Compare recorded average daily sales with another real store in the same city or state. Averages are based on actual stores, not sample figures.</p>
 <div class="ctl" style="margin:12px 0"><label for="peerStore" class="cap" style="margin:0">Compare with</label><select id="peerStore" aria-label="Choose a real store in the same state"></select></div>
 <p class="cap" id="iCt"></p>
 <div class="lg"><span><i style="background:#22d3ee"></i>Your store</span><span><i style="background:#a78bfa"></i>Selected real peer</span><span><i style="background:#64748b"></i>City, state and chain benchmarks</span></div><div id="iCm"></div></div>
@@ -115,24 +91,6 @@ svg{width:100%;height:auto;display:block}svg text{fill:var(--mu);font:11px 'JetB
 </main>
 
 <script>
-(async function prepareStoreManagerData() {
-  // Streamlit sends only compressed historical records to this iframe.
-  // No additional network call, live sales stream, or server API is needed.
-  if (!("DecompressionStream" in window)) {
-    throw new Error("This browser cannot unpack the historical dashboard data. Update your browser.");
-  }
-  const encoded = "__COMPRESSED_PAYLOAD__";
-  const binary = atob(encoded);
-  const compressed = Uint8Array.from(binary, (character) => character.charCodeAt(0));
-  const decompressed = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
-  const PAYLOAD = JSON.parse(await new Response(decompressed).text());
-  // Preserve the existing Codex chart logic and template structure unchanged.
-  __JAVASCRIPT__
-})().catch(function(error) {
-  console.error("Store Manager dashboard could not be rendered:", error);
-  const notice = document.createElement("div");
-  notice.style.cssText = "max-width:900px;margin:45px auto;padding:22px;color:#e8eef5;background:#22151b;border:1px solid #853341;border-radius:12px;font:15px system-ui";
-  notice.textContent = "The historical chart data could not be unpacked in this browser. Try a current Chrome or Edge browser, or refresh the page.";
-  document.body.replaceChildren(notice);
-});
+const PAYLOAD = __PAYLOAD__;
+__JAVASCRIPT__
 </script></body></html>
