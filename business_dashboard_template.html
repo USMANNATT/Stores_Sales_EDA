@@ -91,6 +91,24 @@ svg{width:100%;height:auto;display:block}svg text{fill:var(--mu);font:11px 'JetB
 </main>
 
 <script>
-const PAYLOAD = __PAYLOAD__;
-__JAVASCRIPT__
+(async function prepareStoreManagerData() {
+  // Streamlit sends only compressed historical records to this iframe.
+  // No additional network call, live sales stream, or server API is needed.
+  if (!("DecompressionStream" in window)) {
+    throw new Error("This browser cannot unpack the historical dashboard data. Update your browser.");
+  }
+  const encoded = "__COMPRESSED_PAYLOAD__";
+  const binary = atob(encoded);
+  const compressed = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  const decompressed = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const PAYLOAD = JSON.parse(await new Response(decompressed).text());
+  // Preserve the existing Codex chart logic and template structure unchanged.
+  __JAVASCRIPT__
+})().catch(function(error) {
+  console.error("Store Manager dashboard could not be rendered:", error);
+  const notice = document.createElement("div");
+  notice.style.cssText = "max-width:900px;margin:45px auto;padding:22px;color:#e8eef5;background:#22151b;border:1px solid #853341;border-radius:12px;font:15px system-ui";
+  notice.textContent = "The historical chart data could not be unpacked in this browser. Try a current Chrome or Edge browser, or refresh the page.";
+  document.body.replaceChildren(notice);
+});
 </script></body></html>
