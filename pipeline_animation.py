@@ -233,6 +233,8 @@ button.control:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
   play.addEventListener("click", function(){ if(playing) pause(); else start(); });
   document.getElementById("restart").addEventListener("click", function(){pause();moveTo(0);});
   document.addEventListener("keydown", function(e){
+    // Let a focused button handle Enter itself, without advancing twice.
+    if (e.key==="Enter" && e.target.closest("button")) return;
     if(e.key==="ArrowRight" || e.key==="Enter"){e.preventDefault();pause();moveTo(index+1);}
     else if(e.key==="ArrowLeft"){e.preventDefault();pause();moveTo(index-1);}
   });
@@ -240,4 +242,4 @@ button.control:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
   if (playing) {clock=setInterval(function(){moveTo(index+1);},4200);}
 })();
 </script></body></html>""".replace("__STEPS__", data)
-    components.html(html, height=590, scrolling=False)
+    components.html(html, height=665, scrolling=False)
