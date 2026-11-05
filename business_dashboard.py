@@ -23,8 +23,8 @@ def _frame_json(frame, date_columns):
     return export.to_json(orient="records", double_precision=15, force_ascii=False)
 
 
-def render_business_dashboard(data, store):
-    """Display original Codex HTML/JS template with genuine selected-store rows."""
+def build_business_dashboard_html(data, store):
+    """Build the complete HTML report without rendering it on the loading page."""
     identity = json.dumps(
         {"store_nbr": int(store["store_nbr"]),
          "city": str(store["city"]), "state": str(store["state"])},
@@ -42,7 +42,10 @@ def render_business_dashboard(data, store):
     if "__COMPRESSED_PAYLOAD__" not in template or "__JAVASCRIPT__" not in template:
         raise ValueError("Business Dashboard template is missing its payload placeholders.")
     markup = template.replace("__COMPRESSED_PAYLOAD__", encoded).replace("__JAVASCRIPT__", script)
-    # Keep Codex's full standalone HTML document, but size the frame to
-    # its content. The main browser page scrolls normally; no 2,300px
-    # inner scroll panel or nested scrollbar.
+    return markup
+
+
+def render_business_dashboard(data, store):
+    """Backward-compatible render helper for the report-only page."""
+    markup = build_business_dashboard_html(data, store)
     st.iframe(markup, width="stretch", height="content")
