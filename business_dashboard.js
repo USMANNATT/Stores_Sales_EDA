@@ -47,7 +47,7 @@ function boxplot(el, groups) {
   const y=56+i*70,q=g.q;
   if(q[2]===null)return `<text x="12" y="${y}">${esc(g.label)} · no observations</text>`;
   const [a,b,c,d,e]=q;
-  return `<g class="fade"><text x="10" y="${y-17}">${esc(g.label)} (${fmt(g.values.length)} days)</text>
+  return `<g class="fade"><text x="10" y="${y-17}">${esc(g.label)} (${fmt(g.values.length)} family-days)</text>
   <line x1="${x(a)}" x2="${x(e)}" y1="${y}" y2="${y}" stroke="${g.color}" stroke-width="3"/>
   <line x1="${x(a)}" x2="${x(a)}" y1="${y-8}" y2="${y+8}" stroke="${g.color}" stroke-width="2"/>
   <line x1="${x(e)}" x2="${x(e)}" y1="${y-8}" y2="${y+8}" stroke="${g.color}" stroke-width="2"/>
@@ -116,7 +116,28 @@ function renderInsights(){
  const ds=dayTotals(current), n=ds.length, all=records(current), vals=familyTotals(current), delta=change(current), mean=avg(ds.map(x=>x.sales)), sorted=ds.map(x=>x.sales).sort((a,b)=>a-b);
  const quant=p=>sorted.length?sorted[Math.floor((sorted.length-1)*p)]:null,q1=quant(.25),q3=quant(.75),low=q1-1.5*(q3-q1),high=q3+1.5*(q3-q1);
  $('imo').textContent=`📆 ${monthName(current)} · ${n} recorded days`;const links=[['Actions','isA'],['Promotions','isP'],['Holidays','isH'],['Transactions','isT'],['Unusual days','isN'],['Store comparison','isC']];$('jmp').innerHTML=links.map(([name,id])=>`<a class="tab" href="#${id}">${name}</a>`).join('');
- $('iA').innerHTML=`<div class="ac"><div>📊</div><div>Review <b>${esc(vals[0]?.name||'the leading family')}</b>, the highest-selling family this month. ${delta==null?'No prior-month comparison is available.':`Store sales changed ${pct(delta)} per recorded day from the prior month.`}</div></div><div class="ac"><div>🔎</div><div>Check unusually high and low days alongside the recorded promotion and holiday flags. These flags do not prove a cause.</div></div>`;
+ const actions = [];
+ const top = vals[0], totalMonth = sum(vals.map(v=>v.value));
+ if(top && totalMonth>0) actions.push(['📦','Top product family',
+     `<b>${esc(top.name)}</b> made up ${(100*top.value/totalMonth).toFixed(1)}% of recorded sales units. Review shelf availability for this category, but inventory levels are not in the dataset.`]);
+ const falling = vals.filter(v=>v.change!=null && v.change < -0.10).sort((a,b)=>a.change-b.change);
+ if(falling.length) actions.push(['📉','Falling family to review',
+     `<b>${esc(falling[0].name)}</b> sold ${pct(falling[0].change)} per recorded day versus the previous month. Review promotions, calendar patterns and stock records before making decisions.`]);
+ const unusual = ds.filter(x=>x.sales<low||x.sales>high);
+ if(unusual.length) actions.push(['🚨','Unusual sales days',
+     `${unusual.length} recorded day(s) lie beyond the month’s 1.5 × IQR limits. Investigate these dates; a statistical flag does not identify the cause.`]);
+ const wd = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+ const weekdayGroups = Array.from({length:7},(_,day)=>ds.filter(x=>date(x.date).getUTCDay()===day));
+ const weekdayAvgs = weekdayGroups.map(arr=>avg(arr.map(v=>v.sales)));
+ const bestWeek = weekdayAvgs.reduce((best,v,i)=>v!=null && (best<0||v>weekdayAvgs[best])?i:best,-1);
+ if(bestWeek>=0) actions.push(['📅','Staffing and availability',
+     `<b>${wd[bestWeek]}</b> had the highest average daily sales this month (${fmt(weekdayAvgs[bestWeek])} units). Use the historical pattern to plan staffing and check availability.`]);
+ if(delta!=null) actions.push(['📈','Month-over-month change',
+     `Storewide sales changed <b>${pct(delta)}</b> per recorded day compared with the previous month. Compare equivalent date ranges for partial months.`]);
+ actions.push(['ℹ️','Interpret with care',
+     'Suggestions are based on historical unit sales only. Stock levels, prices, margins and staff rosters were not included; no ordering quantities are estimated.']);
+ $('iA').innerHTML=actions.map(([icon,label,body],idx)=>
+   `<div class="ac" style="animation-delay:${idx*70}ms"><div>${icon}</div><div><b>${esc(label)}</b><br>${body}</div></div>`).join('');
  const promoted=all.filter(r=>Number(r.onpromotion)>0).map(r=>Number(r.sales)),non=all.filter(r=>!(Number(r.onpromotion)>0)).map(r=>Number(r.sales));$('iPt').textContent=`Family-day observations for ${monthName(current)}. Boxes show the middle 50% and white median, with 5th–95th percentile whiskers. The log axis makes skewed sales easier to read. These comparisons describe association and do not prove promotion effects.`;
  boxplot($('iPb'),[
   {label:'Promoted', values:promoted, color:'#a78bfa'},
