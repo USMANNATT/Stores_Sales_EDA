@@ -4,7 +4,6 @@ The Business page is only a view/store selector. This page displays Codex's
 existing HTML + JS dashboard for a selected, actual store.
 """
 import os
-from html import escape
 from pathlib import Path
 
 import psycopg
@@ -116,13 +115,13 @@ if not isinstance(store, dict) or int(store.get("store_nbr", -1)) != store_numbe
 st.markdown('<div class="manager-kicker">STORE MANAGER · HISTORICAL BUSINESS INTELLIGENCE</div>',
             unsafe_allow_html=True)
 st.markdown(
-    f'<div class="manager-title">Store {store_number} · '
-    f'{escape(str(store["city"]))}</div>', unsafe_allow_html=True
+    f'<div class="manager-title">Store {store_number} Dashboard</div>',
+    unsafe_allow_html=True,
 )
 st.markdown(
-    f'<div class="manager-sub">{escape(str(store["state"]))}, Ecuador · '
-    'Historical sales from 2013 to August 2017 · Values are units sold, not revenue or profit.'
-    '</div>', unsafe_allow_html=True
+    '<div class="manager-sub">Historical sales from 2013 to August 2017 · '
+    'Values are units sold, not revenue or profit.</div>',
+    unsafe_allow_html=True,
 )
 
 progress_area = st.empty()
