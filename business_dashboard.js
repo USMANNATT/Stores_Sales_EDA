@@ -25,11 +25,11 @@ $('storeTitle').textContent=`Store ${store.store_nbr} · ${store.city}`;
 const records = key => months.get(key)||[];
 const dates = key => [...new Set(records(key).map(r=>r.date))].sort();
 const total = (key,f='') => sum(records(key).filter(r=>!f||r.family===f).map(r=>r.sales));
-const perDay = (key,f='') => dates(key).length ? total(key,f)/dates(key).length : null;
+const perDay = (key,f='') => {const n = f ? dayTotals(key,f).length : dates(key).length;return n ? total(key,f)/n : null;};
 const change = (key,f='') => ratio(perDay(key,f), perDay(shift(key,-1),f));
 const familyTotals = key => familyList.map(f=>({name:f, value:total(key,f), change:change(key,f)})).sort((a,b)=>b.value-a.value);
 function options(el,vals,value,label=x=>x) { el.innerHTML=vals.map(v=>`<option value="${esc(v)}">${esc(label(v))}</option>`).join('');el.value=value; }
-function dayTotals(key,f='') { return dates(key).map(d=>({date:d,rows:days.get(d),sales:sum(days.get(d).filter(r=>!f||r.family===f).map(r=>r.sales))})); }
+function dayTotals(key,f='') { return dates(key).flatMap(d=>{const rows=days.get(d)||[],valid=rows.filter(r=>!f||r.family===f);return f && !valid.length ? [] : [{date:d,rows,sales:sum(valid.map(r=>r.sales))}];}); }
 function bars(el, rows) {
  const max=Math.max(0,...rows.map(r=>r.value??0));
  el.innerHTML=rows.map((r,i)=>`<div class="hr ${i<3?'t3':''} ${r.change!=null&&r.change<0?'neg':''}" ${r.family ? `data-family="${esc(r.family)}"` : ''}><span>${esc(r.name)}</span><div class="ht"><i style="width:${max&&r.value!=null?Math.max(0,r.value/max*100):0}%"></i></div><span class="hv">${esc(r.display??fmt(r.value))}</span><span class="dl">${esc(r.change==null?'':pct(r.change))}</span></div>`).join('');
