@@ -5,8 +5,11 @@ The direct connection is read from DATABASE_URL_UNPOOLED. Each table is loaded
 in one transaction, so a failed COPY does not leave partial rows.
 """
 import argparse
-import io
+import json
 import os
+import secrets
+import subprocess
+import tempfile
 from pathlib import Path
 
 import pandas as pd
@@ -90,6 +93,7 @@ def qualified(name):
 
 def initialize(conn, before, after, delta):
     conn.execute(sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(sql.Identifier(SCHEMA)))
+    conn.execute("CREATE EXTENSION IF NOT EXISTS pgcrypto")
     for col in ENUM_COLUMNS:
         exists = conn.execute("SELECT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname=%s AND t.typname=%s)", (SCHEMA, col + "_value")).fetchone()[0]
         values = set()
@@ -121,15 +125,25 @@ def load_table(conn, name, frame):
     projected = 425_300_000 if name == "before_data" else 414_300_000
     if size + projected + 50_000_000 > STORAGE_CEILING:
         raise ValueError(f"Insufficient estimated free storage for {name}: database {size} bytes.")
-    columns = sql.SQL(",").join(map(sql.Identifier, frame.columns))
-    statement = sql.SQL("COPY {} ({}) FROM STDIN WITH (FORMAT CSV, NULL '\\N')").format(table, columns)
-    with conn.cursor().copy(statement) as copy:
-        for start in range(0, len(frame), 25_000):
-            buffer = io.StringIO()
-            frame.iloc[start:start + 25_000].to_csv(buffer, index=False, header=False, na_rep="\\N", date_format="%Y-%m-%d")
-            copy.write(buffer.getvalue())
-            if start % 250_000 == 0:
-                print(f"{name}: sent {start + min(25_000, len(frame)-start):,} of {len(frame):,}", flush=True)
+    statement = sql.SQL("INSERT INTO {} SELECT * FROM json_populate_recordset(NULL::{}, convert_from(pgp_sym_decrypt_bytea(%s, %s), 'UTF8')::json)").format(table, table)
+    gpg = os.environ.get("GPG_BINARY", "C:/Program Files/Git/usr/bin/gpg.exe")
+    phrase = secrets.token_hex(24)
+    with tempfile.TemporaryDirectory() as temporary_home:
+        # Git for Windows ships an MSYS executable, which expects /c/... paths.
+        home = '/' + temporary_home[0].lower() + temporary_home[2:].replace('\\', '/')
+        for start in range(0, len(frame), 50_000):
+            part = frame.iloc[start:start + 50_000].astype(object)
+            part = part.where(pd.notna(part), None)
+            payload = json.dumps(part.to_dict("records"), ensure_ascii=False,
+                                 separators=(",", ":"), allow_nan=False,
+                                 default=lambda value: value.isoformat()).encode("utf-8")
+            result = subprocess.run([gpg, "--homedir", home, "--batch", "--yes",
+                                     "--pinentry-mode", "loopback", "--passphrase", phrase,
+                                     "--symmetric", "--cipher-algo", "AES128",
+                                     "--compress-algo", "ZLIB", "--compress-level", "6"],
+                                    input=payload, capture_output=True, check=True)
+            conn.execute(statement, (result.stdout, phrase))
+            print(f"{name}: received {min(start + 50_000, len(frame)):,} of {len(frame):,}", flush=True)
     conn.execute(sql.SQL("CREATE UNIQUE INDEX {} ON {} (id)").format(sql.Identifier(name + "_id_idx"), table))
     actual = conn.execute(sql.SQL("SELECT count(*) FROM {}").format(table)).fetchone()[0]
     if actual != len(frame):
