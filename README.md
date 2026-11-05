@@ -752,3 +752,7 @@ streamlit run app/streamlit_app.py
 3. Under App settings → General → custom subdomain, choose e.g. `stores-sales-eda` → `https://stores-sales-eda.streamlit.app`.
 
 Design: Instrument Serif (headings), Geist (text) and Geist Mono (numbers) on a paper-toned palette (persimmon, deep teal, ochre, moss). Motion is CSS only (staggered reveals, drawn SVG line, counters) and respects reduced-motion settings.
+
+## Website update — two dashboards (2026-11-05)
+
+The Streamlit site now has a first page that summarises the project with a GSAP animation of the six steps, a **technical dashboard** and a **store manager dashboard** (my store, product calendar, insights and actions). The manager pages follow the team's prototype but use real data for all 54 stores instead of dummy numbers; suggested orders exclude stock on hand because the data has no stock counts. The live site runs from `MuhammadTahirHussain-Official/PAI-Sales-DataAnalysis` at https://pai-sales-eda.streamlit.app/. To rebuild the data, run `python app/prepare_data.py` after notebooks 01, 03 and 05.

@@ -19,3 +19,5 @@ __pycache__/
 # The Streamlit app ships small, aggregated summaries (a few MB) so it can be deployed.
 !app/data/
 !app/data/*.parquet
+!app/data/stores/
+!app/data/stores/*.parquet
