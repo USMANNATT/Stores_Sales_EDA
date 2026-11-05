@@ -1,4 +1,8 @@
-"""Store manager dashboard backed by the cleaned retail sales dataset."""
+"""Select an Admin or Store Manager view; render Codex's real-data dashboard.
+
+A public university project demonstration, not account authentication.
+This file is intentionally independent of app_pages/technical.py.
+"""
 import os
 from pathlib import Path
 
@@ -15,35 +19,43 @@ load_dotenv(ROOT / ".env")
 
 st.markdown("""
 <style>
-[data-testid="stAppViewContainer"], [data-testid="stHeader"] {background:#000;color:#f2f2f7}
-[data-testid="stMainBlockContainer"] {max-width:1260px;padding-top:1rem}
+[data-testid="stAppViewContainer"], [data-testid="stHeader"] {
+    background: #05060a; color: #f2f2f7;
+}
+[data-testid="stMainBlockContainer"] {
+    max-width: 1280px; padding-top: 1.2rem;
+}
+.biz-overline {
+    font: 700 .75rem ui-monospace,monospace; letter-spacing: .17em;
+    color: #22d3ee; margin: 12px 0 4px;
+}
+.biz-heading {
+    font-size: clamp(2rem,3.9vw,3.1rem); font-weight: 780;
+    line-height: 1.17; letter-spacing: -.045em; padding: 2px 0 9px;
+    background: linear-gradient(95deg,#fff 10%,#22d3ee 70%,#a78bfa);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.biz-sub {color: #9ba7b8; line-height: 1.7; margin-bottom: 20px;}
+.biz-choice {
+    padding: 23px 23px 13px; background: #0c0e16;
+    border: 1px solid #263241; border-radius: 18px; min-height: 169px;
+}
+.biz-choice-title {font-size: 1.38rem; font-weight: 740; color: #f5f7fc; margin-bottom: 7px;}
+.biz-choice-sub {color: #a5b3c5; font-size: .96rem; line-height: 1.6;}
+.biz-note {padding: 13px 16px; background: #101923; border-left: 3px solid #22d3ee;
+           border-radius: 0 10px 10px 0; color: #bac7d6; margin: 17px 0;}
 </style>
 """, unsafe_allow_html=True)
 
-if st.button("← Back to Home"):
-    st.switch_page("app_pages/home.py")
 
-st.title("Business Dashboard")
-st.caption("Explore recorded sales by store, family and date.")
-url = os.getenv("DATABASE_URL")
-if not url:
-    try:
-        url = st.secrets.get("DATABASE_URL")
-    except (FileNotFoundError, KeyError):
-        url = None
-if not url:
-    st.info("The dataset connection has not been configured yet.")
-    st.stop()
-
-
-@st.cache_data(ttl=3600, show_spinner="Loading stores…")
+@st.cache_data(ttl=3600, show_spinner="Loading available stores…")
 def cached_stores(database_url):
     return list_stores(database_url)
 
 
-@st.cache_data(ttl=3600, show_spinner="Loading recorded store data…")
-def cached_manager_data(database_url, store_nbr):
-    return load_manager_data(database_url, store_nbr)
+@st.cache_data(ttl=3600, show_spinner="Loading this store's recorded sales…", max_entries=5)
+def cached_manager_data(database_url, store_number):
+    return load_manager_data(database_url, store_number)
 
 
 if "business_view" not in st.session_state:
@@ -51,55 +63,132 @@ if "business_view" not in st.session_state:
 if "business_store" not in st.session_state:
     st.session_state.business_store = None
 
+header_cols = st.columns([1, 3])
+with header_cols[0]:
+    if st.button("← Main Homepage", key="business_home", use_container_width=True):
+        st.switch_page("app_pages/home.py")
+
+st.markdown('<div class="biz-overline">CORPORACIÓN FAVORITA · HISTORICAL SALES</div>', unsafe_allow_html=True)
+st.markdown('<div class="biz-heading">Business Intelligence</div>', unsafe_allow_html=True)
+st.markdown(
+    '<div class="biz-sub">Explore historical sales across Ecuador’s 54 stores '
+    'and 33 product families. All displayed sales values represent units sold, '
+    'not revenue or profit.</div>', unsafe_allow_html=True,
+)
+
 if st.session_state.business_view is None:
-    st.subheader("Choose a view")
-    manager_column, admin_column = st.columns(2)
-    if manager_column.button("Store manager", use_container_width=True):
-        st.session_state.business_view = "manager"
-        st.rerun()
-    if admin_column.button("Admin", use_container_width=True):
-        st.session_state.business_view = "admin"
-        st.rerun()
+    st.markdown("### Choose your workspace")
+    manager_col, admin_col = st.columns(2, gap="large")
+    with manager_col:
+        st.markdown(
+            '<div class="biz-choice"><div class="biz-choice-title">🏬 Store Manager</div>'
+            '<div class="biz-choice-sub">Choose any store and explore its recorded '
+            'daily sales, monthly performance, product-family calendar, '
+            'and comparisons with actual nearby stores.</div></div>',
+            unsafe_allow_html=True,
+        )
+        if st.button("Open Store Manager View", key="open_store_manager",
+                     type="primary", use_container_width=True):
+            st.session_state.business_view = "manager"
+            st.rerun()
+    with admin_col:
+        st.markdown(
+            '<div class="biz-choice"><div class="biz-choice-title">📊 Admin</div>'
+            '<div class="biz-choice-sub">Chain-wide management workspace for comparing '
+            'all stores and regions. This is reserved for a later project phase; '
+            'no admin figures are simulated.</div></div>',
+            unsafe_allow_html=True,
+        )
+        if st.button("Open Admin View", key="open_admin", use_container_width=True):
+            st.session_state.business_view = "admin"
+            st.rerun()
+    st.markdown(
+        '<div class="biz-note">Academic demonstration · Historical data (2013–2017). '
+        'View selection is not a login or access-control system.</div>',
+        unsafe_allow_html=True,
+    )
     st.stop()
 
-if st.button("← Change view"):
-    st.session_state.business_view = None
-    st.session_state.business_store = None
-    st.rerun()
+nav_cols = st.columns([1, 1, 3])
+with nav_cols[0]:
+    if st.button("← Change View", use_container_width=True):
+        st.session_state.business_view = None
+        st.session_state.business_store = None
+        st.rerun()
 
 if st.session_state.business_view == "admin":
-    st.subheader("Admin dashboard")
-    st.info("The admin dashboard will be added in a later phase.")
+    st.subheader("Admin Dashboard")
+    st.info("The admin view is planned for a later stage. Store Manager is ready for demonstration.")
+    st.stop()
+
+database_url = os.getenv("DATABASE_URL")
+if not database_url:
+    try:
+        database_url = st.secrets.get("DATABASE_URL")
+    except (FileNotFoundError, KeyError):
+        database_url = None
+if not database_url:
+    st.error("The historical sales dataset connection is not configured.")
     st.stop()
 
 try:
-    stores = cached_stores(url)
-except (psycopg.Error, ValueError):
-    st.error("Store information is unavailable. Please check the dataset connection.")
+    stores = cached_stores(database_url)
+except (psycopg.Error, ValueError, KeyError, TypeError) as error:
+    st.error("Could not read the 54 stores from Neon.")
+    st.caption(f"Diagnostic: {type(error).__name__}"
+               + (f" · PostgreSQL code: {error.sqlstate}" if isinstance(error, psycopg.Error) and error.sqlstate else ""))
     st.stop()
 if stores.empty:
-    st.info("There are no stores available in the dataset yet.")
+    st.warning("No stores are available in the historical sales dataset.")
     st.stop()
 
-st.caption("Store selection is a navigation choice and does not provide account authentication.")
 store_options = stores.to_dict("records")
-store_labels = {int(s["store_nbr"]): f"Store {s['store_nbr']} · {s['city']}, {s['state']}" for s in store_options}
+store_labels = {
+    int(s["store_nbr"]): f"Store {s['store_nbr']} · {s['city']}, {s['state']}"
+    for s in store_options
+}
+if st.session_state.business_store not in store_labels:
+    st.session_state.business_store = None
+
 if st.session_state.business_store is None:
-    selected_store = st.selectbox("Select your store", list(store_labels), index=None,
-                                  placeholder="Choose a store", format_func=store_labels.get)
-    if st.button("Open dashboard", disabled=selected_store is None):
-        st.session_state.business_store = selected_store
+    st.markdown("### Select one store")
+    st.caption(f"{len(store_labels)} stores available. City and state come from the actual dataset.")
+    chosen = st.selectbox(
+        "Store number and location", options=sorted(store_labels),
+        index=None, format_func=store_labels.get,
+        placeholder="Choose a store, e.g. Store 44 · Quito",
+        key="business_store_picker",
+    )
+    if chosen is not None:
+        matched = next(s for s in store_options if int(s["store_nbr"]) == chosen)
+        st.markdown(
+            f'<div class="biz-note">Selected <b>Store {chosen}</b> in '
+            f'<b>{matched["city"]}, {matched["state"]}</b>. '
+            'The dashboard will use this store’s historical sales records.</div>',
+            unsafe_allow_html=True,
+        )
+    if st.button("Open Store Dashboard →", key="open_selected_store",
+                 type="primary", disabled=chosen is None):
+        st.session_state.business_store = int(chosen)
         st.rerun()
     st.stop()
 
-if st.button("← Change store"):
-    st.session_state.business_store = None
-    st.rerun()
-store_number = st.session_state.business_store
+with nav_cols[1]:
+    if st.button("← Change Store", key="business_change_store", use_container_width=True):
+        st.session_state.business_store = None
+        st.rerun()
+
+store_number = int(st.session_state.business_store)
 store = next(s for s in store_options if int(s["store_nbr"]) == store_number)
+st.caption(f'Store {store_number} · {store["city"]}, {store["state"]} · '
+           'Cleaned sales data, 2013 to August 2017')
+
 try:
-    manager_data = cached_manager_data(url, store_number)
-except (psycopg.Error, ValueError):
-    st.error("This store's sales data could not be loaded. Please try again.")
+    manager_data = cached_manager_data(database_url, store_number)
+except (psycopg.Error, ValueError, KeyError, TypeError) as error:
+    st.error("Could not load the selected store's historical data.")
+    st.caption(f"Diagnostic: {type(error).__name__}"
+               + (f" · PostgreSQL code: {error.sqlstate}" if isinstance(error, psycopg.Error) and error.sqlstate else ""))
     st.stop()
+
 render_business_dashboard(manager_data, store)
