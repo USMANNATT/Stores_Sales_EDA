@@ -27,7 +27,7 @@ const dates = key => [...new Set(records(key).map(r=>r.date))].sort();
 const total = (key,f='') => sum(records(key).filter(r=>!f||r.family===f).map(r=>r.sales));
 const perDay = (key,f='') => {const n = f ? dayTotals(key,f).length : dates(key).length;return n ? total(key,f)/n : null;};
 const change = (key,f='') => ratio(perDay(key,f), perDay(shift(key,-1),f));
-const familyTotals = key => familyList.map(f=>({name:f, value:total(key,f), change:change(key,f)})).sort((a,b)=>b.value-a.value);
+const familyTotals = key => familyList.map(f=>({name:f, value:dayTotals(key,f).length ? total(key,f) : null, change:change(key,f)})).filter(r=>r.value!==null).sort((a,b)=>b.value-a.value);
 function options(el,vals,value,label=x=>x) { el.innerHTML=vals.map(v=>`<option value="${esc(v)}">${esc(label(v))}</option>`).join('');el.value=value; }
 function dayTotals(key,f='') { return dates(key).flatMap(d=>{const rows=days.get(d)||[],valid=rows.filter(r=>!f||r.family===f);return f && !valid.length ? [] : [{date:d,rows,sales:sum(valid.map(r=>r.sales))}];}); }
 function bars(el, rows) {
