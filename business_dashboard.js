@@ -137,7 +137,24 @@ $('pym').onchange=e=>{const k=`${e.target.value}-${current.slice(5)}`;setMonth(m
 $('pmm').onchange=e=>setMonth(e.target.value);$('pps').onchange=e=>{product=e.target.value;renderProduct();};
 $('pr').onchange=e=>{selected=e.target.value;renderMain();};
 $('gtg').onclick=()=>{const open=$('gw').style.display==='none';$('gw').style.display=open?'block':'none';$('gtg').textContent=open?'Hide ▴':'Show ▾';};
-function show(page){for(const id of ['dash','prod','ins2']) $(id).style.display=id===page?'block':'none';window.scrollTo(0,0);}
+function scrollPageToTop() {
+ // The report is auto-height inside Streamlit. When a shorter section becomes
+ // visible, the OUTER browser (not just this iframe) needs resetting.
+ try { window.scrollTo({top:0,left:0,behavior:'instant'}); } catch (_) {}
+ try { window.parent.scrollTo({top:0,left:0,behavior:'instant'}); } catch (_) {}
+ try {
+   const outer = window.parent.document.scrollingElement || window.parent.document.documentElement;
+   if (outer) outer.scrollTop = 0;
+   if (window.frameElement) window.frameElement.scrollIntoView({block:'start',behavior:'instant'});
+ } catch (_) {}
+}
+function show(page) {
+ for(const id of ['dash','prod','ins2']) $(id).style.display=id===page?'block':'none';
+ scrollPageToTop();
+ requestAnimationFrame(scrollPageToTop);
+ setTimeout(scrollPageToTop,80);
+ setTimeout(scrollPageToTop,250);
+}
 $('goP').onclick=()=>{if(selected)product=selected;renderProduct();show('prod');};$('goI').onclick=()=>{renderInsights();show('ins2');};$('bk').onclick=$('bk2').onclick=()=>show('dash');
 function exportCsv(rows){const csv=['Family,Sales units,Change vs previous month per day',...rows.map(r=>`"${r.name.replace(/"/g,'""')}",${r.value},${r.change??''}`)].join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=`store-${store.store_nbr}-${current}-families.csv`;a.click();URL.revokeObjectURL(a.href);}
 function renderMain(){
@@ -149,9 +166,6 @@ function renderMain(){
  $('gh').textContent=`📊 ${selected||'Store'} · recent monthly trend`;const recent=keys.filter(k=>k<=current).slice(-12);$('gt').textContent='Average units per recorded day. Partial months use their available days.';line($('gl'),recent.map(k=>({value:perDay(k,selected),label:monthName(k),short:k.slice(5)})),'#a78bfa');
  const prev=shift(current,-1),prevDays=dates(prev).length, d=delta==null?'No comparable prior month':`${pct(delta)} per day vs ${monthName(prev)}`;
  $('ins').innerHTML=`<div class="card"><div class="k">${fmt(n)}</div><div class="l">Recorded days${partial?' · partial month':''}</div></div><div class="card"><div class="k">${fmt(t/n)}</div><div class="l">Average units per recorded day</div></div><div class="card"><div class="k">${esc(d)}</div><div class="l">Previous month has ${prevDays} recorded days</div></div>`;
- const prior=shift(current,-12), priorRows=records(prior).filter(r=>Number(r.date.slice(8))<=Number(ds.at(-1)?.date.slice(8)));const priorDates=new Set(priorRows.map(r=>r.date));
- if(!priorRows.length){$('gk').innerHTML='<p class="l">A prior-year comparison is unavailable for this month.</p>';}
- else {const goal=sum(priorRows.map(r=>r.sales))*1.08, pr=goal?100*t/goal:null;$('gk').innerHTML=`<div class="k">${pr==null?'—':fmt(pr)+'%'}</div><div class="pg"><i style="width:${Math.min(100,pr||0)}%;background:linear-gradient(90deg,#22d3ee,#a78bfa)"></i></div><div class="l">Illustrative goal ${fmt(goal)} units · actual ${fmt(t)} units · ${priorDates.size} matching prior-year days. ${partial?'Partial month: comparison ends on the same day of the month.':''}</div>`;}
  const weekdays=Array.from({length:7},(_,i)=>{const a=ds.filter(r=>date(r.date).getUTCDay()===i);return {name:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][i],value:avg(a.map(x=>x.sales))};});weekdayHeatmap($('wdc'),weekdays);$('wdt').textContent='Cell intensity shows average units per recorded weekday. Brighter = more units.';
  const ranked=values.filter(v=>v.change!=null).sort((a,b)=>b.change-a.change);$('mvl').innerHTML=ranked.length?`<div class="sh up">▲ Rising fastest</div>${ranked.slice(0,3).map(x=>`<div class="mv"><span>${esc(x.name)}</span><b>${pct(x.change)}</b></div>`).join('')}<div class="sh down">▼ Falling fastest</div>${ranked.slice(-3).reverse().map(x=>`<div class="mv"><span>${esc(x.name)}</span><b>${pct(x.change)}</b></div>`).join('')}<p class="l">Change compares average sales per recorded day. Inventory and ordering data are unavailable.</p><button class="btn" id="downloadFamilies">⬇ Download family summary (CSV)</button>`:'<p class="l">Previous-month data is unavailable.</p>';if($('downloadFamilies'))$('downloadFamilies').onclick=()=>exportCsv(values);
 }
