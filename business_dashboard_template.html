@@ -80,7 +80,7 @@ svg{width:100%;height:auto;display:block}svg text{fill:var(--mu);font:11px 'JetB
 <div class="card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center"><h3>📈 Sales day by day</h3><select id="pr" aria-label="Choose product family"></select></div><p class="cap">How to read: higher line = more units sold that day. Choose one family on the right, or click a product in the list above. Hover for any day.</p><div id="ln"></div></div>
 <div class="card" id="gc"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 id="gh"></h3><button class="btn" id="gtg">Show ▾</button></div><div id="gw" style="display:none"><p class="cap" id="gt" style="margin-top:8px"></p><div id="gl"></div></div></div>
 <div class="grid" style="margin-top:14px" id="ins"></div>
-<div class="card"><h3>🎯 Monthly goal</h3><p class="cap">Illustrative goal = 8% more than the same month last year. Comparisons use matching recorded days when a month is partial.</p><div id="gk"></div></div>
+
 <div class="g2"><div class="card"><h3>🗓️ Best days of the week</h3><p class="cap">Sales intensity by day of week: brighter cells mean higher average recorded unit sales.</p><div id="wdc"></div><p id="wdt" style="margin:8px 0 0"></p></div>
 <div class="card"><h3>👀 Families to watch</h3><p class="cap">Biggest risers and fallers vs last month (per day), for the whole store.</p><div id="mvl"></div></div></div>
 <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;border-color:#22d3ee44;background:linear-gradient(120deg,#22d3ee12,#a78bfa10)"><div><h3>🔎 See one family day by day</h3><p class="cap" style="margin:4px 0 0">Open the calendar for daily sales and recorded context.</p></div><button class="btn" id="goP" style="background:linear-gradient(90deg,#22d3ee,#a78bfa);color:#000;border:0;font-weight:600;font-size:16px;padding:12px 22px">Open family page →</button></div>
@@ -88,7 +88,7 @@ svg{width:100%;height:auto;display:block}svg text{fill:var(--mu);font:11px 'JetB
 <p class="cap" style="margin-top:20px">Source: cleaned sales data. August 2017 covers August 1–15.</p>
 </main>
 <main id="prod" style="display:none">
-<div class="top"><div><div class="eyebrow">Product family page</div><h1>Family calendar</h1></div><div class="ctl"><button class="btn" id="bk">← Back to dashboard</button></div></div>
+<div class="ctl" style="margin-bottom:12px"><button class="btn" id="bk">← Back to dashboard</button></div>
 <div class="ctl"><button class="btn" id="ppv" aria-label="Previous month">‹</button><select id="pym" aria-label="Year"></select><select id="pmm" aria-label="Month"></select><button class="btn" id="pnx" aria-label="Next month">›</button><span style="width:10px"></span><select id="pps" aria-label="Choose product family"></select></div>
 <div class="card story" id="pst"></div>
 <div class="grid" style="margin-top:14px" id="pk"></div>
