@@ -1,4 +1,11 @@
-"""Render the store manager interface using verified database aggregates."""
+"""Render Codex's store manager design with a compressed, self-contained payload.
+
+The historical data can contain tens of thousands of family-day records per
+store. Sending raw JSON into one Streamlit HTML component can overwhelm the
+WebSocket/browser. Compress the exact prepared records; decompress client-side.
+"""
+import base64
+import gzip
 import json
 from pathlib import Path
 
@@ -8,23 +15,31 @@ import streamlit.components.v1 as components
 ROOT = Path(__file__).resolve().parent
 
 
-def _records(frame, date_columns):
-    data = frame.copy()
-    for name, format_string in date_columns.items():
-        data[name] = pd.to_datetime(data[name]).dt.strftime(format_string)
-    return json.loads(data.to_json(orient="records", double_precision=15))
+def _frame_json(frame, date_columns):
+    """Serialize numeric sales and nullable flags without building Python dict rows."""
+    export = frame.copy()
+    for name, date_format in date_columns.items():
+        export[name] = pd.to_datetime(export[name]).dt.strftime(date_format)
+    return export.to_json(orient="records", double_precision=15, force_ascii=False)
 
 
 def render_business_dashboard(data, store):
-    """Display the reference-style dashboard with real, selected-store data."""
-    payload = {
-        "store": {"store_nbr": int(store["store_nbr"]),
-                  "city": str(store["city"]), "state": str(store["state"])},
-        "detail": _records(data["detail"], {"date": "%Y-%m-%d"}),
-        "monthly": _records(data["monthly"], {"month": "%Y-%m"}),
-    }
+    """Display original Codex HTML/JS template with genuine selected-store rows."""
+    identity = json.dumps(
+        {"store_nbr": int(store["store_nbr"]),
+         "city": str(store["city"]), "state": str(store["state"])},
+        ensure_ascii=False, separators=(",", ":"),
+    )
+    details = _frame_json(data["detail"], {"date": "%Y-%m-%d"})
+    peers = _frame_json(data["monthly"], {"month": "%Y-%m"})
+    payload = '{"store":' + identity + ',"detail":' + details + ',"monthly":' + peers + '}'
+    # Compression normally removes >90% of redundant JSON keys and repeated
+    # family-day flags. The underlying records are NOT approximated or sampled.
+    compressed = gzip.compress(payload.encode("utf-8"), compresslevel=6, mtime=0)
+    encoded = base64.b64encode(compressed).decode("ascii")
     template = (ROOT / "business_dashboard_template.html").read_text(encoding="utf-8")
     script = (ROOT / "business_dashboard.js").read_text(encoding="utf-8")
-    safe_json = json.dumps(payload, ensure_ascii=False).replace("<", "\\u003c")
-    markup = template.replace("__PAYLOAD__", safe_json).replace("__JAVASCRIPT__", script)
+    if "__COMPRESSED_PAYLOAD__" not in template or "__JAVASCRIPT__" not in template:
+        raise ValueError("Business Dashboard template is missing its payload placeholders.")
+    markup = template.replace("__COMPRESSED_PAYLOAD__", encoded).replace("__JAVASCRIPT__", script)
     components.html(markup, height=2300, scrolling=True)
