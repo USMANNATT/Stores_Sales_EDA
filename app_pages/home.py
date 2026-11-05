@@ -24,7 +24,7 @@ st.caption("54 stores  •  33 product families  •  Historical sales, 2013–2
 
 st.markdown('<hr style="margin:0.4rem 0 0.6rem;border:0;border-top:1px solid #424650;">', unsafe_allow_html=True)
 st.subheader("Choose a dashboard")
-st.write("Select your workspace. Technical analytics are available now; the business dashboard will follow.")
+st.write("Select your workspace: technical ETL + EDA analysis or historical business insights for all 54 stores.")
 
 technical_col, business_col = st.columns(2, gap="large")
 
@@ -40,6 +40,6 @@ with business_col:
     with st.container(border=True):
         st.subheader("📈 Business Dashboard")
         st.write("Store performance, monthly and yearly sales, product families, and business insights.")
-        st.caption("Page created · Dashboard coming later")
+        st.caption("Store Manager · Real cleaned sales data · Admin view planned")
         if st.button("Open Business Dashboard", type="primary", use_container_width=True):
             st.switch_page("app_pages/business.py")
