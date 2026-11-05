@@ -34,59 +34,6 @@ function bars(el, rows) {
  const max=Math.max(0,...rows.map(r=>r.value??0));
  el.innerHTML=rows.map((r,i)=>`<div class="hr ${i<3?'t3':''} ${r.change!=null&&r.change<0?'neg':''}" ${r.family ? `data-family="${esc(r.family)}"` : ''}><span>${esc(r.name)}</span><div class="ht"><i style="width:${max&&r.value!=null?Math.max(0,r.value/max*100):0}%"></i></div><span class="hv">${esc(r.display??fmt(r.value))}</span><span class="dl">${esc(r.change==null?'':pct(r.change))}</span></div>`).join('');
 }
-
-/* Real sales-share donut; all 33 family names remain clickable in the list. */
-function familyDonut(el, rows) {
- const all=rows.filter(r=>Number.isFinite(r.value)&&r.value>=0).sort((a,b)=>b.value-a.value);
- const grand=sum(all.map(r=>r.value)), main=all.slice(0,6);
- const remainder=sum(all.slice(6).map(r=>r.value));
- const colors=['#22d3ee','#a78bfa','#34d399','#fbbf24','#fb7185','#60a5fa','#64748b'];
- const segments=main.map((r,i)=>({name:r.name,value:r.value,color:colors[i]}));
- if(remainder>0)segments.push({name:'Other families',value:remainder,color:colors[6]});
- const R=78,C=2*Math.PI*R;let used=0;
- const rings=segments.map(r=>{
-   const amount=grand>0?r.value/grand*C:0;
-   const part='<circle cx="114" cy="114" r="'+R+'" fill="none" stroke="'+r.color+'" stroke-width="27" stroke-dasharray="'+amount+' '+(C-amount)+'" stroke-dashoffset="'+(-used)+'" transform="rotate(-90 114 114)"><title>'+esc(r.name)+': '+fmt(r.value)+' units</title></circle>';
-   used+=amount;return part;
- }).join('');
- const legend=segments.map(r=>'<div class="donut-legend"><i style="background:'+r.color+'"></i><span>'+esc(r.name)+'</span><strong>'+(grand?(r.value/grand*100).toFixed(1):'0.0')+'%</strong></div>').join('');
- const chips=all.map(r=>'<button class="family-chip" type="button" data-family="'+esc(r.name)+'"><span>'+esc(r.name)+'</span><b>'+fmt(r.value)+' units</b></button>').join('');
- el.innerHTML='<div class="donut-layout"><svg class="donut-svg" viewBox="0 0 228 228" role="img" aria-label="Family shares of total sales units">'+
-   '<circle cx="114" cy="114" r="'+R+'" fill="none" stroke="#1a2230" stroke-width="27"/>'+rings+
-   '<text class="donut-total" x="114" y="105" text-anchor="middle">'+fmt(grand)+'</text>'+
-   '<text class="donut-caption" x="114" y="126" text-anchor="middle">sales units</text></svg>'+
-   '<div class="donut-list">'+legend+'</div></div>'+
-   '<details class="family-details"><summary>View all '+all.length+' families · choose one for daily trends</summary>'+
-   '<div class="family-chip-grid">'+chips+'</div></details>';
-}
-/* Seven-day sales-intensity heatmap rather than seven identical horizontal bars. */
-function weekdayHeatmap(el, rows) {
- const max=Math.max(1,...rows.filter(r=>r.value!=null).map(r=>r.value));
- el.innerHTML='<div class="weekday-heatmap">'+rows.map(r=>{
-   const valid=r.value!=null && Number.isFinite(r.value);
-   const intensity=valid?.12+.75*Math.max(0,r.value/max):0;
-   const color=valid?'rgba(34,211,238,'+intensity.toFixed(3)+')':'#161a23';
-   return '<div class="weekday-heat-cell" style="background:'+color+'"><span>'+esc(r.name)+'</span>'+
-     '<strong>'+(valid?fmt(r.value):'—')+'</strong><small>'+(valid?'units per day':'no records')+'</small></div>';
- }).join('')+'</div>';
-}
-/* Real store-to-store dot comparison (no fabricated zeros for absent peers). */
-function peerDotPlot(el, rows) {
- const present=rows.filter(r=>r.value!=null&&Number.isFinite(r.value));
- const max=Math.max(1,...present.map(r=>r.value)),W=760,H=rows.length*53+53,L=240,R=155;
- const x=v=>L+Math.max(0,v)/max*(W-L-R);
- const grid=[0,.25,.5,.75,1].map(t=>'<line x1="'+x(t*max)+'" x2="'+x(t*max)+'" y1="18" y2="'+(H-24)+'" stroke="#29313d" stroke-dasharray="3 5"/>').join('');
- const symbols=rows.map((r,i)=>{
-   const y=i*53+44,valid=r.value!=null&&Number.isFinite(r.value);
-   const color=i===0?'#22d3ee':i===1?'#a78bfa':'#34d399';
-   return '<g><text x="8" y="'+(y+5)+'">'+esc(r.name)+'</text>'+
-     (valid?'<line x1="'+L+'" x2="'+x(r.value)+'" y1="'+y+'" y2="'+y+'" stroke="'+color+'" stroke-opacity=".45" stroke-width="4"/>'+
-     '<circle cx="'+x(r.value)+'" cy="'+y+'" r="9" fill="'+color+'"><title>'+esc(r.name)+': '+fmt(r.value)+' units/day</title></circle>':'')+
-     '<text x="'+(W-R+38)+'" y="'+(y+5)+'">'+(valid?fmt(r.value):'Unavailable')+'</text></g>';
- }).join('');
- el.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Units per day, real store comparisons">'+grid+symbols+'</svg>';
-}
-
 /* Actual quartiles from the selected month's cleaned sales records.
    Uses a log axis because a few high sales values heavily skew this dataset. */
 function boxplot(el, groups) {
@@ -161,12 +108,15 @@ function renderMain(){
  const ds=dayTotals(current),n=ds.length, values=familyTotals(current), best=ds.reduce((a,b)=>!a||b.sales>a.sales?b:a,null),delta=change(current), partial=n<daysIn(current),t=total(current);
  $('story').innerHTML=`<b>${esc(monthName(current))}</b> recorded ${fmt(t)} units across ${n} day${n===1?'':'s'}${partial?` <span class="wa">· partial month (${esc(ds[0]?.date)} to ${esc(ds.at(-1)?.date)})</span>`:''}. Previous-month comparisons use average units per recorded day.`;
  $('k1').textContent=fmt(t);$('k2').textContent=pct(delta);$('l2').textContent='vs previous month per recorded day';$('k3').textContent=best?`${best.date.slice(8)} ${monthName(current).split(' ')[0]}`:'—';$('k4').textContent=values[0]?.name||'—';
- familyDonut($('br'),values);$('br').querySelectorAll('[data-family]').forEach(e=>e.onclick=()=>{selected=e.dataset.family;$('pr').value=selected;renderMain();$('ln').scrollIntoView({behavior:'smooth',block:'center'});});
+ bars($('br'),values.map(v=>({...v,family:v.name})));$('br').querySelectorAll('[data-family]').forEach(e=>e.onclick=()=>{selected=e.dataset.family;$('pr').value=selected;renderMain();$('ln').scrollIntoView({behavior:'smooth',block:'center'});});
  const daily=dayTotals(current,selected);line($('ln'),daily.map(r=>({value:r.sales,label:r.date,short:r.date.slice(8)})));
  $('gh').textContent=`📊 ${selected||'Store'} · recent monthly trend`;const recent=keys.filter(k=>k<=current).slice(-12);$('gt').textContent='Average units per recorded day. Partial months use their available days.';line($('gl'),recent.map(k=>({value:perDay(k,selected),label:monthName(k),short:k.slice(5)})),'#a78bfa');
  const prev=shift(current,-1),prevDays=dates(prev).length, d=delta==null?'No comparable prior month':`${pct(delta)} per day vs ${monthName(prev)}`;
  $('ins').innerHTML=`<div class="card"><div class="k">${fmt(n)}</div><div class="l">Recorded days${partial?' · partial month':''}</div></div><div class="card"><div class="k">${fmt(t/n)}</div><div class="l">Average units per recorded day</div></div><div class="card"><div class="k">${esc(d)}</div><div class="l">Previous month has ${prevDays} recorded days</div></div>`;
- const weekdays=Array.from({length:7},(_,i)=>{const a=ds.filter(r=>date(r.date).getUTCDay()===i);return {name:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][i],value:avg(a.map(x=>x.sales))};});weekdayHeatmap($('wdc'),weekdays);$('wdt').textContent='Cell intensity shows average units per recorded weekday. Brighter = more units.';
+ const prior=shift(current,-12), priorRows=records(prior).filter(r=>Number(r.date.slice(8))<=Number(ds.at(-1)?.date.slice(8)));const priorDates=new Set(priorRows.map(r=>r.date));
+ if(!priorRows.length){$('gk').innerHTML='<p class="l">A prior-year comparison is unavailable for this month.</p>';}
+ else {const goal=sum(priorRows.map(r=>r.sales))*1.08, pr=goal?100*t/goal:null;$('gk').innerHTML=`<div class="k">${pr==null?'—':fmt(pr)+'%'}</div><div class="pg"><i style="width:${Math.min(100,pr||0)}%;background:linear-gradient(90deg,#22d3ee,#a78bfa)"></i></div><div class="l">Illustrative goal ${fmt(goal)} units · actual ${fmt(t)} units · ${priorDates.size} matching prior-year days. ${partial?'Partial month: comparison ends on the same day of the month.':''}</div>`;}
+ const weekdays=Array.from({length:7},(_,i)=>{const a=ds.filter(r=>date(r.date).getUTCDay()===i);return {name:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][i],value:avg(a.map(x=>x.sales))};});bars($('wdc'),weekdays);$('wdt').textContent='Averages use recorded days only.';
  const ranked=values.filter(v=>v.change!=null).sort((a,b)=>b.change-a.change);$('mvl').innerHTML=ranked.length?`<div class="sh up">▲ Rising fastest</div>${ranked.slice(0,3).map(x=>`<div class="mv"><span>${esc(x.name)}</span><b>${pct(x.change)}</b></div>`).join('')}<div class="sh down">▼ Falling fastest</div>${ranked.slice(-3).reverse().map(x=>`<div class="mv"><span>${esc(x.name)}</span><b>${pct(x.change)}</b></div>`).join('')}<p class="l">Change compares average sales per recorded day. Inventory and ordering data are unavailable.</p><button class="btn" id="downloadFamilies">⬇ Download family summary (CSV)</button>`:'<p class="l">Previous-month data is unavailable.</p>';if($('downloadFamilies'))$('downloadFamilies').onclick=()=>exportCsv(values);
 }
 function renderProduct(){
@@ -216,7 +166,7 @@ function renderInsights(){
  const christmas=dayTotals('2016-12').filter(x=>Number(x.date.slice(8))>=17&&Number(x.date.slice(8))<=31);line($('iHl'),christmas.map(x=>({value:x.sales,label:x.date,short:x.date.slice(8)})),'#a78bfa');
  const tx=ds.map(d=>{const r=d.rows[0];return {date:d.date,value:Number(r.transactions),method:r.transactions_fill_method,missing:!!r.transactions_missing};}).filter(r=>Number.isFinite(r.value));const obs=tx.filter(x=>!x.missing),imp=tx.filter(x=>x.missing);
  $('iTt').textContent='Transaction counts are store-day values repeated across families. Each date is counted once. Missing source counts were filled during cleaning.';
- $('iTk').innerHTML=`<div class="card"><div class="k">${fmt(sum(obs.map(x=>x.value)))}</div><div class="l">Observed transactions · ${obs.length} days</div></div><div class="card"><div class="k">${fmt(sum(imp.map(x=>x.value)))}</div><div class="l">Imputed transactions · ${imp.length} days</div></div>`;line($('iTc'),tx.map(x=>({value:x.value,label:`${x.date} · ${x.missing?'imputed':'observed'} · ${x.method||''}`,short:x.date.slice(8),color:x.missing?'#fbbf24':'#22d3ee'})));
+ $('iTk').innerHTML=`<div class="card"><div class="k">${fmt(sum(obs.map(x=>x.value)))}</div><div class="l">Observed transactions · ${obs.length} days</div></div><div class="card"><div class="k">${fmt(sum(imp.map(x=>x.value)))}</div><div class="l">Imputed transactions · ${imp.length} days</div></div>`;
  const out=ds.filter(x=>x.sales<low||x.sales>high).sort((a,b)=>Math.abs(b.sales-mean)-Math.abs(a.sales-mean));$('iNt').textContent=`${out.length} days fall outside the 1.5 × IQR range for this month. Flags identify unusual values, not their causes.`;line($('iNc'),ds.map(x=>({value:x.sales,label:x.date,short:x.date.slice(8)})));$('iNl').innerHTML=out.length?out.map(x=>`<div class="mv"><span>${esc(x.date)}</span><b>${fmt(x.sales)} units</b></div>`).join(''):'<p class="l">No days flagged.</p>';
 
  // Only real stores from the actual city and state can be chosen as peers.
@@ -248,7 +198,7 @@ function renderInsights(){
       'No other store has a record in the same state for this period.'}
       City and state averages exclude your own store; the chain benchmark uses the remaining ${chain.length} stores.
       Values are units per recorded day; missing peer groups show “—”, not zero.`;
-   peerDotPlot($('iCm'),[
+   bars($('iCm'),[
        {name:`Store ${ownStore} (yours)`,value:per(target)},
        {name:chosen?`Store ${chosen.store_nbr} · ${chosen.city}`:'Selected peer',value:per(chosen)},
        {name:`${store.city} peers (${inCity.length})`,value:cityMean},
