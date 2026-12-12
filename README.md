@@ -718,3 +718,11 @@ Fresh result: **2,924,262 rows × 89 columns** = `id`, `date`, targets `sales` a
 ### Step explanations
 
 Every new step in notebooks 03, 04 and 05 now has a detailed beginner-friendly explanation in the same inline HTML/CSS card style as notebook 02: a blue card before the code (what, why, how, with tables, formulas and examples) and a green "Result" card after it with the numbers from the 2026-11-04 run. The code cells are unchanged.
+
+### Store sales forecasts
+
+Open a store report and select **Predict next month**. Forecasts run in the browser on demand, separately from recorded sales. Daily estimates sum across 33 families and monthly totals sum unrounded daily estimates. August covers only August 16–31. No database writes or inventory orders occur.
+
+The [Project 2 model](https://github.com/MuhammadTahirHussain-Official/Project-2-scikit-learn-ML-Pipeline/tree/f2296ea888782e7e4f69a98575157cc93fb11392) is distributed as browser-readable tree parameters in forecast.json (see docs/PROJECT2_LICENSE.txt). This file is visible to visitors. It includes derived calendar flags, store metadata and scheduled August promotion counts from Favorita. The app holds oil at its August 15 value. September–December use historical mean or sampled promotion counts by store, weekday and family. A sample remains fixed during date changes. This is scenario planning. Model parity does not establish accuracy for unseen months.
+
+For an offline rebuild with scikit-learn 1.7.1, pandas and joblib, run `python scripts/export_forecast.py PATH_TO_sales_pipeline.joblib FAVORITA_CSV_DIRECTORY` from the root. Required files are stores.csv, holidays_events.csv, oil.csv and test.csv. The exporter checks the model hash. Run `node tests/forecast.cjs` for regression checks. Neither Node nor sklearn is required by Streamlit.

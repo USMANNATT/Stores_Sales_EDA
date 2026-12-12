@@ -1,0 +1,21 @@
+# Unified dark theme for every page, including Streamlit chrome, radio labels,
+# dropdowns and dataframe/table grids. Keep color settings here instead of
+# forcing native widgets with page-specific CSS.
+[theme]
+base = "dark"
+primaryColor = "#22d3ee"
+backgroundColor = "#05060a"
+secondaryBackgroundColor = "#10131d"
+textColor = "#f2f2f7"
+linkColor = "#67e8f9"
+borderColor = "#293040"
+dataframeBorderColor = "#293040"
+dataframeHeaderBackgroundColor = "#171d29"
+dataframeHeaderTextColor = "#e7ebf4"
+
+[theme.sidebar]
+backgroundColor = "#090b12"
+secondaryBackgroundColor = "#141925"
+textColor = "#ecf0f6"
+primaryColor = "#22d3ee"
+borderColor = "#232a38"
