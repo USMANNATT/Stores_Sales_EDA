@@ -96,7 +96,7 @@ function scrollPageToTop() {
  } catch (_) {}
 }
 function show(page) {
- for(const id of ['dash','prod','ins2']) $(id).style.display=id===page?'block':'none';
+ for(const id of ['dash','prod','ins2','forecast']) $(id).style.display=id===page?'block':'none';
  scrollPageToTop();
  requestAnimationFrame(scrollPageToTop);
  setTimeout(scrollPageToTop,80);
@@ -212,4 +212,5 @@ function renderInsights(){
 }
 function render(){navigation();renderMain();renderProduct();}
 render();
+__FORECAST_UI__
 })();

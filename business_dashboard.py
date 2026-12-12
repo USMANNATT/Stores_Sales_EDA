@@ -32,7 +32,7 @@ def build_business_dashboard_html(data, store):
     )
     details = _frame_json(data["detail"], {"date": "%Y-%m-%d"})
     peers = _frame_json(data["monthly"], {"month": "%Y-%m"})
-    payload = '{"store":' + identity + ',"detail":' + details + ',"monthly":' + peers + '}'
+    payload = '{"store":' + identity + ',"detail":' + details + ',"monthly":' + peers + ',"forecast":' + (ROOT / "forecast.json").read_text() + '}'
     # Compression normally removes >90% of redundant JSON keys and repeated
     # family-day flags. The underlying records are NOT approximated or sampled.
     compressed = gzip.compress(payload.encode("utf-8"), compresslevel=6, mtime=0)
@@ -41,6 +41,10 @@ def build_business_dashboard_html(data, store):
     script = (ROOT / "business_dashboard.js").read_text(encoding="utf-8")
     if "__COMPRESSED_PAYLOAD__" not in template or "__JAVASCRIPT__" not in template:
         raise ValueError("Business Dashboard template is missing its payload placeholders.")
+    panel = (ROOT / "forecast_panel.html").read_text(encoding="utf-8")
+    template = template.replace('<main id="dash">', panel + '<main id="dash">')
+    ui = (ROOT / "forecast_ui.js").read_text(encoding="utf-8")
+    script = (ROOT / "forecast.js").read_text(encoding="utf-8") + script.replace("__FORECAST_UI__", ui)
     markup = template.replace("__COMPRESSED_PAYLOAD__", encoded).replace("__JAVASCRIPT__", script)
     return markup
 

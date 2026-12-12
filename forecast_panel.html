@@ -1,0 +1,37 @@
+<main id="forecast" style="display:none">
+<style>
+#forecast .card{margin-top:14px}
+#forecast input{max-width:100%;background:#0e0e14;color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit}
+#forecast label{display:grid;gap:4px;color:var(--mu);font-size:14px;max-width:100%}
+#forecast .ctl{align-items:end}
+#forecast table{width:100%;text-align:right;font-variant-numeric:tabular-nums}
+#forecast th,#forecast td{padding:8px;border-bottom:1px solid var(--line)}
+#forecast tr>:first-child{text-align:left}
+</style>
+<div class="top"><div><div class="eyebrow" id="fcStore"></div><h1>Sales forecast</h1></div>
+<button class="btn" id="fcBack">← Back to dashboard</button></div>
+<p class="cap">Historical sales end August 15, 2017. Predictions cover August 16 – December 31. September is the first full month.</p>
+<div class="ctl">
+<label>Forecast month<select id="fcMonth"></select></label>
+<label>Daily sales<input type="date" id="fcDate" min="2017-08-16" max="2017-12-31" value="2017-09-01"></label>
+<label>Promotion assumptions<select id="fcMode"><option value="mean">Historical average</option><option value="sample">Random historical sample</option></select></label>
+<button class="btn" id="fcDraw" hidden>Resample</button></div>
+<p id="fcStatus" role="status"></p>
+<div id="fcResults" hidden>
+<div class="grid">
+<div class="card"><div class="k" id="fcTotal"></div><div class="l" id="fcPeriod"></div></div>
+<div class="card"><div class="k" id="fcDay"></div><div class="l" id="fcDayLabel"></div></div>
+<div class="card"><div class="k" id="fcAverage"></div><div class="l">Average units per forecast day</div></div>
+<div class="card"><div class="k" id="fcPeak"></div><div class="l" id="fcPeakLabel"></div></div>
+</div>
+<div class="card"><h3>Daily demand · all families</h3><p class="cap">Units sold by day of month · purple marks the selected day</p><div id="fcChart"></div></div>
+<div class="card"><h3>Stock planner</h3>
+<div class="ctl"><label>Product family<select id="fcFamily"></select></label>
+<label>Planning period<select id="fcSpan"><option>Forecast month</option><option>Selected day</option></select></label>
+<label>Stock on hand (units)<input id="fcStock" type="number" min="0" placeholder="Enter stock"></label>
+<label>Safety buffer (%)<input id="fcBuffer" type="number" min="0" max="100" value="10"></label></div>
+<p id="fcOrder" aria-live="polite"></p>
+<div class="cap">Planning estimate only. Enter stock available at the start of the period. Suggested additional units include your buffer and exclude incoming deliveries. No orders are placed.</div></div>
+<div class="card"><h3>Forecast by product family</h3><div style="overflow:auto"><table><thead><tr><th>Family</th><th>Selected day · units</th><th>Month forecast · units</th></tr></thead><tbody id="fcTable"></tbody></table></div></div>
+<p class="cap">Project 2 · Histogram gradient boosting. The model uses calendar and holiday features, with oil held at $47.57. August uses scheduled promotions. Later days use the rounded mean or a random promotion count from this store’s history for the same family and weekday. Resampling changes assumptions, not historical records. These estimates are not measured sales or guaranteed demand.</p>
+</div></main>
