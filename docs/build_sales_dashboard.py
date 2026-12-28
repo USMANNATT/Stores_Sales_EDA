@@ -4,7 +4,7 @@ import json
 import pandas as pd
 
 root = Path(__file__).resolve().parents[1]
-df = pd.read_pickle(root / "files/preparation_checkpoint.pkl")
+df = checkpoint_frame if "checkpoint_frame" in globals() else pd.read_pickle(root / "files/preparation_checkpoint.pkl")
 daily = df.groupby(["store_nbr", "date"], observed=True, as_index=False).agg(
     sales=("sales","sum"), promo=("onpromotion","sum"), oil=("oil_price","first"),
     oilfill=("oil_price_missing","first"), missing=("transactions_missing","first"),

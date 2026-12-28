@@ -45,3 +45,5 @@ dist/
 *.pickle
 .DS_Store
 Thumbs.db
+
+/notebooks/monthly_sales_dashboard.html

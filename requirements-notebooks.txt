@@ -1,0 +1,11 @@
+pandas>=2,<3
+numpy
+matplotlib
+seaborn>=0.13
+ipywidgets
+ipykernel
+nbclient>=0.10
+nbformat>=5
+pydantic-settings>=2.2,<3
+requests>=2.31,<3
+kagglehub>=1,<2

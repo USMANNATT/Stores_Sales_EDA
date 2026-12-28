@@ -1,5 +1,24 @@
 # Stores Sales ETL and EDA — project context and AI handoff
 
+## Run all four notebooks
+
+From the project root with the ml Conda environment installed, run:
+
+```powershell
+conda run --no-capture-output -n ml python run_notebooks.py
+```
+
+For first-time setup use `conda run -n ml python -m pip install -r requirements-notebooks.txt`.
+Accept the Kaggle competition rules and set KAGGLE_API_TOKEN in the ignored root .env file.
+KaggleHub reuses cached downloads. Set KAGGLE_LIVE_DEMO=1 for the optional live API demonstration.
+
+Each numbered notebook starts in a fresh kernel. The runner stops on an error.
+Open the completed copies in files/executed for graphs and tables. Rerunning replaces
+these copies, the merged CSV and the cleaning checkpoint. Part 3 creates a timestamped
+backup of the merged CSV each time. The original notebooks stay unchanged.
+
+## Historical project notes
+
 Last reviewed: **2026-11-02**. Read this file before continuing the project. It is a context document, not a request to execute every code block.
 
 ## 1. Purpose and current state
